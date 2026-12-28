@@ -426,6 +426,7 @@ Module.register("MirrorLab", {
     more.onclick=()=>showMenu(menu.hidden)
     const go=this.choosePage=i=>{
       showMenu(false)
+      if(!el(".inkApp").hidden)notes.close()
       this.sendNotification("PAGE_SELECT",allowed(i)?i:0)
     }
     summary.onclick=()=>go(1)
@@ -994,7 +995,7 @@ function createMirrorNotes(root, current, members, glass) {
       body.hasMirrorNote .module.compliments {visibility:hidden}
       #mirrorWelcome .inkNote {position:absolute;top:61%;left:44%;transform:translate(-50%,-26%);width:min(50vw,350px);padding:12px;background:#081615;border-color:#5a8580}
       #mirrorWelcome .inkNote img {display:block;width:100%;margin-top:5px}
-      #mirrorWelcome .inkApp {position:absolute;inset:0;background:#050e10;pointer-events:auto;overflow:auto;padding:60px 5vw 22px}
+      #mirrorWelcome .inkApp {position:absolute;inset:0;background:#050e10;pointer-events:auto;overflow:auto;padding:94px 5vw 22px}
       #mirrorWelcome .inkApp section {max-width:660px;margin:auto}
       #mirrorWelcome .inkRow {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
       #mirrorWelcome .inkApp strong {font:italic 36px serif;color:#ffdda1}
@@ -1011,7 +1012,7 @@ function createMirrorNotes(root, current, members, glass) {
     </style>
     <button class="inkNote" hidden></button>
     <div class="inkApp" hidden><section>
-      <div class="inkRow"><strong>Mirror notes</strong><button class="exit">Dashboard</button></div>
+      <div class="inkRow"><strong>Mirror notes</strong></div>
       <div class="inkRow"><label>To　<select aria-label="Recipient"></select></label><small class="sender"></small></div>
       <div class="inkRow"><button class="pairAway">Pair phone · Away</button><button class="pairHome">Home Wi-Fi</button><button class="revokeNotes">Unpair phones</button></div>
       <div class="pairNotes" hidden><img alt="One-time phone pairing code" style="max-width:230px;margin:auto;aspect-ratio:1;image-rendering:pixelated"><p></p></div>
@@ -1166,14 +1167,15 @@ function createMirrorNotes(root, current, members, glass) {
   const syncTimer=setInterval(pull,5000)
   function close(){
     hideCode()
+    if(!app.hidden && root.classList.contains("homeOnly"))root.querySelector(".pageTabs").hidden=true
 
     app.hidden=true
     if(owner!==current() || !root.querySelector(".cover").hidden){clear();owner=""}
     refresh()
   }
-  q(".exit").onclick=close
   launch.onclick=preview.onclick=()=>{
     if(current()==="Guest")return
+    if(root.classList.contains("homeOnly"))root.querySelector(".pageTabs").hidden=false
     owner=current()
     const recipients=members().filter(n=>n!==owner)
     const previous=to.value
