@@ -66,7 +66,7 @@ function serve(local){
  }
  if(s.page===11&&route==='/screen'&&q.method==='POST'){
  const p=Number(url.searchParams.get('port'))
- if(!Number.isInteger(p)||p<1024||p>65535||peer===ip)return fail(400)
+ if(!Number.isInteger(p)||p<1||p>65535||peer===ip)return fail(400)
  s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return send(r,200)
  }
  if(![7,8].includes(s.page))return fail()

@@ -23,8 +23,17 @@ run(async()=>{
  });return
  }
  if(page===11){
- main.innerHTML='<p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter just the port shown after the colon in the app. Your phone address is detected automatically.</p><input type=number min=1024 max=65535 placeholder="Port number"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p>'
- main.querySelector('button').onclick=()=>run(async()=>{const p=+main.querySelector('input').value;if(p<1024||p>65535)throw Error('Check the port number.');await api('/screen?port='+p,{});msg.textContent='Check the mirror. Keep the broadcast running.'});return
+ main.innerHTML='<p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter the port or paste the HTTP address shown in the app. If there is no port, use 80. Your phone address is detected automatically.</p><input type=text autocapitalize="none" autocomplete="off" placeholder="Port or HTTP address"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p>'
+ main.querySelector('button').onclick=()=>run(async()=>{const raw=main.querySelector('input').value.trim()
+ let p
+ if(/^:?\d+\/?$/.test(raw))p=Number(raw.replace(/[:/]/g,''))
+ else {
+   if(!/^(?:http:\/\/)?(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\/?$/i.test(raw))throw Error('Enter a port from 1 to 65535 or the local HTTP address from the broadcast app.')
+   const address=new URL(/^http:/i.test(raw)?raw:'http://'+raw)
+   p=Number(address.port||80)
+ }
+ if(!Number.isInteger(p)||p<1||p>65535)throw Error('Port must be between 1 and 65535.')
+ await api('/screen?port='+p,{});msg.textContent='Check the mirror. Keep the broadcast running.'});return
  }
  main.innerHTML='<form><input required maxlength=150 placeholder="New item"><button>Add</button></form><div></div>'
  const list=main.querySelector('div'),input=main.querySelector('input')

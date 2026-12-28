@@ -60,6 +60,7 @@ patch("Modulebar",s=>s.replace("var hidden = true;",`if(data.mirrorPage!==undefi
 var hidden = true;`))
 patch("NeedList",s=>s.replace("app.listen(port, ()","app.listen(port, '127.0.0.1', ()"),"node_helper.js")
 patch("NotionCalendar",s=>s.replace("} = req.query;",'} = require(require("path").join(require("os").homedir(),"connections.json")).NotionCalendar;'),"node_helper.js")
+patch("Chores",s=>s.replace("shouldShowTask(task) {","shouldShowTask(task) {\n    if (!task.date) return !task.done;"))
 patch("Chores",s=>s.replaceAll("0.0.0.0","127.0.0.1"),"node_helper.js")
 patch("MyPrayerTimes",s=>s.replace(' + new Date() + ', ' + new Date().toLocaleDateString("en-GB").replaceAll("/","-") + '))
 patch("VideoPlayer",s=>s.replace('self.sendSocketNotification("INITIATE");','').replace('videoElement.controls = false;',`videoElement.controls=true

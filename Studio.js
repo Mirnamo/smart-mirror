@@ -180,6 +180,13 @@ window.mirrorStudio = function(root,settings,current) {
     .MMM-MyGCalendar .gcal-today .gcal-day-number {background:#1569bd!important}
     :is(.MMM-NeedList,.MMM-Chores) .module-content * {color:#e0edec!important;opacity:1!important}
     :is(.MMM-RemoteYoutube,.MMM-VideoPlayer) :is(input,button,input::file-selector-button) {box-sizing:border-box;max-width:100%;font:18px sans-serif;color:white;background:#142529;border:1px solid #547575;border-radius:12px;min-height:48px;padding:10px;margin:6px 0}
+    .MMM-NeedList .mmm-needlist-wrapper {width:100%!important;max-width:none!important}
+    .MMM-NeedList .mmm-needlist-header {display:none}
+    .MMM-NeedList ul.mmm-needlist-items {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:0;margin:0;list-style:none}
+    .MMM-NeedList li.mmm-needlist-item {display:flex;align-items:center;gap:14px;padding:15px 18px;min-height:66px;box-sizing:border-box;border-radius:16px;background:linear-gradient(120deg,#102529,#0a171a);border:1px solid #294447}
+    .MMM-NeedList li.mmm-needlist-item::before {content:"";flex:none;width:18px;height:18px;border:2px solid #9bd7ca;border-radius:6px}
+    .MMM-NeedList .mmm-needlist-item .needlist-text {font:500 clamp(18px,3vw,26px)/1.4 system-ui;overflow-wrap:anywhere;text-shadow:none;text-align:left}
+    @media(max-width:490px){.MMM-NeedList ul.mmm-needlist-items {grid-template-columns:1fr}}
     .MMM-VideoPlayer video {display:block;max-width:100%;margin:18px auto}
     .MMM-RemoteYoutube input {width:min(420px,100%);margin-right:12px}
     #mirrorWelcome .pageTabs {position:absolute;top:38px;left:5%;width:90%;display:flex;justify-content:center;gap:5px}
