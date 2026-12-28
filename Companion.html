@@ -66,7 +66,7 @@ async function sync(){
  q('#state').textContent='Connected'
  q('#error').textContent=''
  q('#hint').textContent='Notes to '+user.to+' · '+(user.ready?'Mirror ready':'Open your dashboard for media and remote controls.')
- q('#remoteHint').textContent=user.ready?'Choose a page to show on your mirror.':'Open your profile on the mirror and close any dialogs.'
+ q('#remoteHint').textContent=user.ready?'Choose a page to show on your mirror.':'On the mirror, open '+user.from+'’s profile and tap the house icon to leave Notes. Keep the dashboard open. Controls will appear here automatically.'
  q('#transport').hidden=!user.playing
  const pages=q('#pages')
  if(pages.dataset.ids!==String(user.pages)){

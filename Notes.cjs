@@ -78,8 +78,9 @@ module.exports=function notes(base,dir,remoteIP,companion){
      res.setHeader("X-Frame-Options","SAMEORIGIN")
      res.setHeader("Referrer-Policy","no-referrer")
      res.setHeader("X-Content-Type-Options","nosniff")
-     if(req.method==="GET"&&["/app","/app/notes","/app/phone"].includes(req.url)){
-       const file=req.url==="/app"?"Companion.html":req.url==="/app/notes"?"Notes.html":"Phone.html"
+     const pathname=req.url.split("?")[0]
+     if(req.method==="GET"&&["/app","/app/notes","/app/phone"].includes(pathname)){
+       const file=pathname==="/app"?"Companion.html":pathname==="/app/notes"?"Notes.html":"Phone.html"
        res.setHeader("Content-Type","text/html; charset=utf-8")
        if(file==="Companion.html")res.setHeader("X-Frame-Options","DENY")
        return res.end(fs.readFileSync(path.join(__dirname,file)))
