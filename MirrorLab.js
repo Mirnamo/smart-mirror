@@ -587,7 +587,7 @@ Module.register("MirrorLab", {
         document.querySelectorAll(".region.top.center,#mirrorWelcome :is(.stBoard,.hourStrip,.phoneCard,.manageList,.musicDock,.cityWeather)").forEach(node=>{
           if(!node.getClientRects().length)return
           node.getAnimations().filter(a=>a.id==="mirror-page-in").forEach(a=>a.cancel())
-          node.animate([{opacity:.35,translate:offset+"px 0"},{opacity:1,translate:"0 0"}],{id:"mirror-page-in",duration:140,easing:"cubic-bezier(.22,.75,.25,1)"})
+          node.animate([{opacity:.35,translate:offset+"px 0"},{opacity:1,translate:"0 0"}],{id:"mirror-page-in",duration:100,easing:"cubic-bezier(.22,.75,.25,1)"})
         })
       }
       if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),120)

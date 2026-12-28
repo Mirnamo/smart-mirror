@@ -251,7 +251,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
     #mirrorWelcome .suiteMenu .glassKey:focus-visible {outline:2px solid white;outline-offset:2px}
     #mirrorWelcome .suiteMenu .glassKey:active,#mirrorWelcome .glassRail button.glassKey:active {scale:.93}
     #mirrorWelcome .glassRail button:focus-visible {outline:2px solid white;outline-offset:2px}
-    @media(prefers-reduced-motion:no-preference){#mirrorWelcome .suiteMenu:not([hidden]){animation:mirrorMenuIn .11s ease-out}}
+    @media(prefers-reduced-motion:no-preference){#mirrorWelcome .suiteMenu:not([hidden]){animation:mirrorMenuIn 80ms ease-out}}
     @keyframes mirrorMenuIn {from{opacity:0;translate:0 -4px}to{opacity:1;translate:0 0}}
     #mirrorWelcome .stBoard .stGrid {top:100px}
     #mirrorWelcome.homeOnly .stBoard .stGrid {top:max(42px,6%)}
