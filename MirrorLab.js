@@ -121,7 +121,7 @@ Module.register("MirrorLab", {
       el(".enter").hidden = !!this.scan
       signIn.hidden = !!this.scan || !enrolled().length
       el(".switch").textContent = this.scan ? "Choose manually" : "Switch profile"
-      el("nav button").textContent = this.active + " · Welcome"
+      glass(el("nav button"),"Profile",this.active+" · Welcome")
       studio.tick()
     }
     const picker = el(".picker"), choices = el(".choices"), form = el("form")
@@ -273,9 +273,17 @@ Module.register("MirrorLab", {
       notion:'M4 3h16v18H4ZM9 17V7l6 10V7',
       appliances:'M3 11l9-8 9 8M5 10v11h14V10M10 13v3m4-3v3M9 16h6q0 3-3 3t-3-3',
       remote:'M9 3h6q2 0 2 2v14q0 2-2 2H9q-2 0-2-2V5q0-2 2-2ZM14.5 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM10 15h.1m3.8 0h.1M10 18h.1m3.8 0h.1',
+      Profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a8 6 0 0 1 16 0v1',
+      Photo:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 9v1m6-1v1m-6 4q3 3 6 0',
+      Notes:'M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6M9 15l1-4 9-9 3 3-9 9ZM17 4l3 3',
+      Settings:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2.1 2v4.4l2.1 2-2 3.5-2.5-1.4-2 .9L14 22h-4l-.6-2.8-2-.9-2.5 1.4-2-3.5 2.1-2V9.8l-2.1-2 2-3.5 2.5 1.4 2-.9ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+      Logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
+      Apps:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
       Retry:'M4 10a8 8 0 1 1 1 7M4 4v6h6'
     }
     function glass(b,key,label){
+      if(b.title===label&&b.dataset.icon===key)return
+      b.dataset.icon=key
       b.classList.add("glassKey")
       b.title=label;b.setAttribute("aria-label",label)
       b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[key]+'"/></svg>'
@@ -301,7 +309,10 @@ Module.register("MirrorLab", {
       cancelScan()
     }
     const logout = document.createElement("button")
-    logout.textContent = "Log out"
+    glass(logout,"Logout","Log out")
+    el("nav").className="glassRail"
+    el("nav").setAttribute("aria-label","Profile controls")
+    glass(el("nav button:nth-child(2)"),"Photo","Photo test")
     logout.onclick = () => this.logout()
     el("nav").append(logout)
     const signIn = document.createElement("button")
@@ -312,7 +323,7 @@ Module.register("MirrorLab", {
     this.stopCamera?.()
     this.stopCamera = stop
     const members = () => names().filter(n => n !== "Guest")
-    const notes = createMirrorNotes(root, () => this.active, members)
+    const notes = createMirrorNotes(root, () => this.active, members, glass)
     const prefKey = name => "MirrorLab.preferences.v1." + name
     const options = {
       fullDay:"24-hour clock", date:"Welcome date", art:"Sun and moon",
@@ -393,10 +404,10 @@ Module.register("MirrorLab", {
     const style = document.createElement("style")
     root.append(style)
     const gear = document.createElement("button")
-    gear.textContent="Settings"
+    glass(gear,"Settings","Settings")
     el("nav").insertBefore(gear,logout)
     this.disposeStudio?.()
-    const studio=window.mirrorStudio(root,settings,()=>this.active)
+    const studio=window.mirrorStudio(root,settings,()=>this.active,glass)
     this.refreshHeadline=()=>setTimeout(()=>studio.tick(),400)
     const tabs=document.createElement("div")
     tabs.className="pageTabs"
@@ -963,7 +974,7 @@ Module.register("MirrorLab", {
 
 
 
-function createMirrorNotes(root, current, members) {
+function createMirrorNotes(root, current, members, glass) {
   const key = name => "MirrorLab.ink.v1." + name
   const read = name => {
     try { return JSON.parse(localStorage.getItem(key(name)) || "[]") }
@@ -988,7 +999,7 @@ function createMirrorNotes(root, current, members) {
       #mirrorWelcome .inkRow {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
       #mirrorWelcome .inkApp strong {font:italic 36px serif;color:#ffdda1}
       #mirrorWelcome .inkApp button {font-size:18px;padding:0 18px;background:#0b1c20}
-      #mirrorWelcome .inkApp button.primary,#mirrorWelcome button.inkLaunch {background:#b9ebde;color:#092320}
+      #mirrorWelcome .inkApp button.primary {background:#b9ebde;color:#092320}
       #mirrorWelcome .inkApp canvas,#mirrorWelcome .inkApp img {width:100%;display:block;aspect-ratio:2/1;background:#081616;border-radius:16px;border:1px solid #345753;box-sizing:border-box}
       #mirrorWelcome .inkApp canvas {touch-action:none;user-select:none}
       #mirrorWelcome .inkApp select {font:20px sans-serif;background:#142929;color:white;padding:10px;border-radius:12px}
@@ -1069,8 +1080,9 @@ function createMirrorNotes(root, current, members) {
   function refresh() {
     const name=current(), items=name==="Guest"?[]:read(name)
     launch.hidden=name==="Guest"
-    launch.className="inkLaunch"
-    launch.textContent="Notes"+(items.some(n=>!n.seen)?" •":"")
+    const unread=items.some(n=>!n.seen)
+    launch.classList.toggle("unread",unread)
+    glass(launch,"Notes",unread?"Notes · Unread messages":"Notes")
     preview.replaceChildren()
     preview.hidden=!items.length
     document.body.classList.toggle("hasMirrorNote",!!items.length)

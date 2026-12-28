@@ -1,5 +1,5 @@
 /* Per-profile studio for MirrorLab. All user strings are inserted as text. */
-window.mirrorStudio = function(root,settings,current) {
+window.mirrorStudio = function(root,settings,current,glass) {
   const make=(tag,parent,text,cls)=>{
     const e=document.createElement(tag)
     if(cls)e.className=cls
@@ -328,7 +328,9 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .preferences select {max-width:59%}
     #mirrorWelcome .prefActions {z-index:1}
     #mirrorWelcome .musicDock {position:absolute;inset:auto 5% var(--dock-edge);display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.5vh,18px)}
-    #mirrorWelcome .musicDock nav {position:static;width:100%;align-items:center;gap:clamp(4px,1vw,10px)}
+    #mirrorWelcome .musicDock nav.glassRail {position:static;transform:none;width:min(100%,600px);flex-wrap:nowrap;gap:clamp(4px,1vw,10px)}
+    #mirrorWelcome .musicDock nav button.unread {position:relative}
+    #mirrorWelcome .musicDock nav button.unread::after {content:"";position:absolute;right:10%;top:10%;width:9px;height:9px;border-radius:50%;background:#a9d9ff;box-shadow:0 0 7px #a9d9ff88}
     #mirrorWelcome .nowPlaying {box-sizing:border-box;width:min(100%,850px);display:flex;align-items:center;justify-content:center;gap:clamp(3px,.7vw,9px);padding:10px 12px;border:1px solid var(--player-border);border-radius:20px;background:var(--player-base);pointer-events:auto}
     #mirrorWelcome .nowPlaying button {padding:0;width:clamp(44px,7.4vw,60px);min-height:0;height:clamp(44px,7.4vw,60px);flex:none;border:0;background:transparent;color:#f4f7fa;font-size:22px;touch-action:manipulation}
     #mirrorWelcome .nowPlaying button:active {background:#35605b}
@@ -427,6 +429,7 @@ window.mirrorStudio = function(root,settings,current) {
   }
   const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music"]
   const launcher=button(nav,"Apps",()=>open())
+  glass(launcher,"Apps","Apps")
   nav.insertBefore(launcher,nav.lastChild)
   const read=()=>{try{return JSON.parse(localStorage.getItem(key(current())))||{}}catch{return {}}}
   function persist(next){
