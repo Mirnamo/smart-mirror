@@ -8,10 +8,8 @@ const news=config.modules.find(m=>m.module==="newsfeed")
 news.module="MMM-anotherNewsFeed"
 news.config={...news.config,showImage:false,animationSpeed:450}
 config.modules.push(
- {module:"MMM-pages",config:{modules:[["clock","calendar","compliments",news.module],["MMM-OneCallWeather"],["MMM-MTA-SubwayAlerts"],["MMM-MTA-BusAlerts"]],fixed:["MirrorLab","MMM-SeasonalBorders","MMM-Ambience","MMM-Gestures","MMM-WhisperGPT","alert","updatenotification","MMM-pages"],animationTime:150}},
+ {module:"MMM-pages",config:{modules:[["clock","calendar","compliments",news.module],["MMM-OneCallWeather"],["MMM-MTA-SubwayAlerts"],["MMM-MTA-BusAlerts"]],fixed:["MirrorLab","MMM-SeasonalBorders","MMM-Gestures","MMM-WhisperGPT","alert","updatenotification","MMM-pages"],animationTime:150}},
  {module:"MMM-SeasonalBorders",position:"fullscreen_above",config:{lat,lon,holidays:["usa"],brightness:.52,renderScale:.5,maxFps:10}},
- {module:"MMM-Ambience",position:"fullscreen_below",config:{lat,lon,layers:["background","overlay"],quality:"light",snowflakes:48,maxFps:10,backgroundBrightness:0.65,renderScale:0.5}},
- {module:"MMM-Ambience",position:"fullscreen_above"},
  {module:"MMM-Gestures"},
  {module:"MMM-WhisperGPT",config:{picovoiceWord:"JARVIS"}},
  {module:"MMM-OneCallWeather",position:"top_center",header:"New York City · Open-Meteo",config:{latitude:lat,longitude:lon,units:"metric",windUnits:"kmph",maxDailiesToShow:7,fade:false,scale:true,layout:"vertical",showRainAmount:true}},

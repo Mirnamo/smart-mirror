@@ -144,10 +144,6 @@ window.mirrorStudio = function(root,settings,current) {
   const skin=make("style",root)
   make("style",root,`
     #mirrorWelcome .pageTabs {position:absolute;top:38px;left:5%;width:90%;display:flex;justify-content:center;gap:5px}
-    body:not(.withAmbience) .module.MMM-Ambience {display:none!important}
-    .region.fullscreen.above .module.MMM-Ambience {position:fixed;inset:0;pointer-events:none;z-index:1050}
-    body.withAmbience #mirrorWelcome :is(.stBoard,.cover) {background:transparent}
-    body.withAmbience #mirrorWelcome :is(.stBoard,.cover):before {opacity:.62}
     body.customBoard :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed),
     body.atWelcome :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed) {display:none!important}
     #mirrorWelcome .jarvisSwitch {position:absolute;top:5px;left:5%;font-size:14px;padding:0 12px;min-height:40px}

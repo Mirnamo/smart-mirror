@@ -1,20 +1,15 @@
 // Stage Android-compatible copies, keeping upstream checkouts intact.
 const fs=require("fs"),path=require("path")
 const stage="android-extras/"
-for (const name of ["MMM-Gestures","MMM-WhisperGPT","MMM-Ambience"]){
+for (const name of ["MMM-Gestures","MMM-WhisperGPT"]){
  const dest=stage+name+"/"
  fs.mkdirSync(dest,{recursive:true})
  for(const f of fs.readdirSync(name)){
-  if(![name+".js",name+".css","LICENSE","LICENSE.txt","translations"].includes(f)&&
-     !(name==="MMM-Ambience"&&/^(backgrounds-draw|border-chooser|lake-draw|layer-clock|overlays-draw|seasons-draw|visitors-draw)\.js$/.test(f)))continue
+  if(![name+".js",name+".css","LICENSE","LICENSE.txt","translations"].includes(f))continue
   fs.cpSync(name+"/"+f,dest+f,{recursive:true})
  }
  const entry=dest+name+".js"
  let s=fs.readFileSync(entry,"utf8")
- if(name==="MMM-Ambience"){
-  // The identical global drawing libraries already load from SeasonalBorders.
-  s=s.replace('"borders-calendar.js", "border-chooser.js", "borders-draw.js",','"border-chooser.js",')
- }
  if(name==="MMM-Gestures"){
   s=s.replace("this.sendSocketNotification('INIT');","")
    .replace(/if\s*\(notification == 'ALL_MODULES_STARTED'\)[\s\S]*?\n\s*},\s*\/\/ Override socket/, "if(notification==='MIRROR_SWIPE')this.socketNotificationReceived('TOUCH',payload);\n  },\n  // Override socket")

@@ -292,11 +292,11 @@ Module.register("MirrorLab", {
     }
     const modules={
       pages:"Page navigation", borders:"Seasonal borders", weather:"OneCall weather",
-      subway:"MTA subway alerts", bus:"MTA bus alerts",ambience:"Seasonal ambience",
+      subway:"MTA subway alerts", bus:"MTA bus alerts",
       gestures:"Swipe gestures",jarvis:"Jarvis voice controls",newsfeed:"News headlines"
     }
     const defaults = {greeting:"",accent:"#f4d798",fullDay:false,date:true,art:true,
-      pages:true,borders:true,subway:true,bus:true,ambience:true,gestures:true,jarvis:true,
+      pages:true,borders:true,subway:true,bus:true,gestures:true,jarvis:true,
       clock:true,calendar:true,weather:true,compliments:true,newsfeed:true,preview:true,photo:true}
     let prefs
     const settings = document.createElement("div")
@@ -497,7 +497,6 @@ Module.register("MirrorLab", {
       root.classList.toggle("noPreview",!prefs.preview)
       document.body.classList.toggle("hideInk",!prefs.preview)
       document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
-      document.body.classList.toggle("withAmbience",!!prefs.ambience)
       voiceButton.hidden=!prefs.jarvis||this.active==="Guest"
       if(voiceActive)voice("stop")
       Array.from(tabs.children).forEach((b,i)=>b.hidden=!allowed(i))

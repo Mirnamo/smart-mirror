@@ -24,9 +24,9 @@ The OneCallWeather renderer uses [Open-Meteo](https://open-meteo.com/) data via 
 
 Open Settings > Dashboard modules on Home. Choose the switches for this profile and tap Save. Navigation off hides the tabs and retains individual transit choices. Turning off weather hides both the forecast tab and the widget. Visibility settings do not stop the shared data services.
 
-## Ambience, news, gestures and Jarvis
+## News, gestures and Jarvis
 
-Settings > Dashboard modules has individual switches for the seasonal scene, borders, swipes, news and the Jarvis button. On Android, swipe horizontally to move between enabled pages. Swipe directly on the news widget to move between headlines. Vertical gestures still scroll. There is no hand tracking or infrared sensor in this installation.
+Settings > Dashboard modules has individual switches for seasonal borders, swipes, news and the Jarvis button. On Android, swipe horizontally to move between enabled pages. Swipe directly on the news widget to move between headlines. Vertical gestures still scroll. There is no hand tracking or infrared sensor in this installation.
 
 Tap Jarvis on a signed-in dashboard and approve local listening. Say "Jarvis, weather", "Jarvis, subway", "Jarvis, bus", "Jarvis, home", "Jarvis, time", "Jarvis, news", "Jarvis, next headline" or "Jarvis, stop listening". You can also say Jarvis and then give the command within eight seconds. Tap Stop mic to end the session. Switching apps or leaving the profile stops listening. Settings > Check voice model tests model loading without requesting a microphone.
 
@@ -38,9 +38,8 @@ To enable this optional mode, create ~/.mirror-voice.json privately inside Termu
 
 Clone these additional upstream projects alongside the original five before running ConfigureModules.cjs.
 
-- elentophanes/MMM-Ambience at 2cd9cb9d63b03a4d0d9aefd1cc6c17935962615c
 - MMRIZE/MMM-anotherNewsFeed at 72939392846027e709976a966306bdb7d8cfffdd
 - thobach/MMM-Gestures at fc2ded69ac3bb357478acee11feed91686088987
 - Nikro/MMM-WhisperGPT at 0172d97a2e1a205853c8ec0ab746bdd48ade3660
 
-Install the news module dependencies with npm ci --omit=dev --ignore-scripts and copy its directory into MagicMirror/modules. In a sibling directory jarvis-local, install vosk-browser@0.0.8 with npm. Extract [Vosk small English](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip) there and run tar -czf voice.tar.gz vosk-model-small-en-us-0.15. From the add-ons directory run node /path/to/AndroidModules.cjs with Jarvis.js and JarvisHelper.cjs beside the script. Copy the three generated directories inside android-extras into MagicMirror/modules. Use the staged versions, which share SeasonalBorders drawing code and substitute touch and browser voice input for native sensor and audio drivers. The source backup omits the downloaded model, dependencies, device configuration and private credentials.
+Install the news module dependencies with npm ci --omit=dev --ignore-scripts and copy its directory into MagicMirror/modules. In a sibling directory jarvis-local, install vosk-browser@0.0.8 with npm. Extract [Vosk small English](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip) there and run tar -czf voice.tar.gz vosk-model-small-en-us-0.15. From the add-ons directory run node /path/to/AndroidModules.cjs with Jarvis.js and JarvisHelper.cjs beside the script. Copy the two generated directories inside android-extras into MagicMirror/modules. Use the staged versions, which substitute touch and browser voice input for native sensor and audio drivers. The source backup omits the downloaded model, dependencies, device configuration and private credentials.
