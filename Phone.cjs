@@ -38,7 +38,7 @@ function serve(local){
  if(!s||Date.now()>s.end||s.key!==(local?url.searchParams.get('key'):q.headers['x-pair']))return fail()
  if(local){
  if(route==='/close'){session=null;return send(r,200)}
- if(route==='/status')return send(r,200,{version:s.version,screen:s.screen})
+ if(route==='/status')return send(r,200,{version:s.version,screen:s.screen,youtube:s.youtube})
  if(route==='/video'&&s.video){
  const range=/^bytes=(\d+)-(\d*)$/.exec(q.headers.range||'')
  const start=range?Number(range[1]):0,end=Math.min(Number(range?.[2]||s.video.length-1),s.video.length-1)
@@ -64,10 +64,15 @@ function serve(local){
  return send(r,200)
  }finally{s.busy=false}
  }
+ if(s.page===11&&route==='/youtube'&&q.method==='POST'){
+ const id=url.searchParams.get('id')
+ if(!id||!/^[A-Za-z0-9_-]{11}$/.test(id))return fail(400)
+ s.youtube=id;delete s.screen;s.version=Date.now();return send(r,200)
+ }
  if(s.page===11&&route==='/screen'&&q.method==='POST'){
  const p=Number(url.searchParams.get('port'))
  if(!Number.isInteger(p)||p<1||p>65535||peer===ip)return fail(400)
- s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return send(r,200)
+ delete s.youtube;s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return send(r,200)
  }
  if(![7,8].includes(s.page))return fail()
  const shopping=s.page===7

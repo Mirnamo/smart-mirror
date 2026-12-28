@@ -180,6 +180,12 @@ window.mirrorStudio = function(root,settings,current) {
     .MMM-MyGCalendar .gcal-today .gcal-day-number {background:#1569bd!important}
     :is(.MMM-NeedList,.MMM-Chores) .module-content * {color:#e0edec!important;opacity:1!important}
     :is(.MMM-RemoteYoutube,.MMM-VideoPlayer) :is(input,button,input::file-selector-button) {box-sizing:border-box;max-width:100%;font:18px sans-serif;color:white;background:#142529;border:1px solid #547575;border-radius:12px;min-height:48px;padding:10px;margin:6px 0}
+    .region.top.center .MMM-Chores {padding:0;box-sizing:border-box}
+    .MMM-Chores .module-content ul.normal:has(input[type=checkbox]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:0;margin:0;width:100%}
+    .MMM-Chores .module-content ul.normal li:has(input[type=checkbox]) {display:flex;align-items:center;gap:14px;min-height:72px;min-width:0;padding:15px 18px;margin:0;box-sizing:border-box;border:1px solid #294447;background:linear-gradient(120deg,#102529,#0a171a);border-radius:16px;font:500 clamp(18px,3vw,26px)/1.4 system-ui;text-align:left;overflow-wrap:anywhere}
+    .MMM-Chores li input[type=checkbox] {flex:none;width:24px;height:24px;transform:none;margin:0!important;accent-color:#9bd7ca;cursor:pointer;color-scheme:dark}
+    @media(max-width:490px){.MMM-Chores .module-content ul.normal:has(input[type=checkbox]) {grid-template-columns:1fr}}
+    #mirrorWelcome .phoneCard a {color:#aff1e0;display:block;padding:9px 0}
     .MMM-NeedList .mmm-needlist-wrapper {width:100%!important;max-width:none!important}
     .MMM-NeedList .mmm-needlist-header {display:none}
     .MMM-NeedList ul.mmm-needlist-items {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:0;margin:0;list-style:none}

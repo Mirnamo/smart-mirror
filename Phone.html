@@ -11,10 +11,20 @@ async function api(path,data){
  if(!r.ok)throw Error(r.status===403?'Scan a fresh code on the mirror.':r.status===413?'Choose a video under 150 MB.':'Could not sync. Check the mirror and try again.')
  return r.json()
 }
+function youtubeId(value){
+ let u
+ try{u=new URL(value.trim())}catch{return}
+ if(!['https:','http:'].includes(u.protocol))return
+ const [,kind,clip]=u.pathname.split('/')
+ const host=u.hostname.replace(/^www[.]/,'')
+ const id=host==='youtu.be'?kind:['youtube.com','m.youtube.com'].includes(host)?
+   (kind==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(kind)?clip:null):null
+ if(id&&/^[A-Za-z0-9_-]{11}$/.test(id))return id
+}
 async function run(fn){try{await fn()}catch(e){msg.textContent=e.message}}
 run(async()=>{
  const {page}=await api('/info')
- document.querySelector('h1').textContent=({7:'Shopping list',8:'Chores',10:'Send a video',11:'Share your screen'})[page]
+ document.querySelector('h1').textContent=({7:'Shopping list',8:'Chores',10:'Send a video',11:'YouTube on the mirror'})[page]
  if(page===10){
  main.innerHTML='<p>Choose a video up to 150 MB. H.264 MP4 works best. The mirror clears the video when you leave this page or the session expires.</p><input type=file accept="video/mp4,video/quicktime,video/webm"><p><button>Send to mirror</button></p>'
  main.querySelector('button').onclick=()=>run(async()=>{
@@ -23,8 +33,17 @@ run(async()=>{
  });return
  }
  if(page===11){
- main.innerHTML='<p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter the port or paste the HTTP address shown in the app. If there is no port, use 80. Your phone address is detected automatically.</p><input type=text autocapitalize="none" autocomplete="off" placeholder="Port or HTTP address"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p>'
- main.querySelector('button').onclick=()=>run(async()=>{const raw=main.querySelector('input').value.trim()
+ main.innerHTML='<p>In YouTube, tap <b>Share → Copy link</b>. Pause the video on your phone, then paste below.</p><form><input type="url" required placeholder="Paste YouTube link" aria-label="YouTube link"><button>Send</button></form><details><summary>Screen sharing · phone audio only</summary><p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter the port or paste the HTTP address shown in the app. If there is no port, use 80. Your phone address is detected automatically.</p><input type=text autocapitalize="none" autocomplete="off" placeholder="Port or HTTP address"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p></details>'
+ main.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ run(async()=>{
+ const id=youtubeId(main.querySelector('form input').value)
+ if(!id)throw Error('Copy a video or Short from YouTube and paste its link.')
+ await api('/youtube?id='+id,{})
+ msg.textContent='Sent. Tap Play on the mirror for sound. Leave this page open to send another video.'
+ })
+ }
+ main.querySelector('details button').onclick=()=>run(async()=>{const raw=main.querySelector('details input').value.trim()
  let p
  if(/^:?\d+\/?$/.test(raw))p=Number(raw.replace(/[:/]/g,''))
  else {

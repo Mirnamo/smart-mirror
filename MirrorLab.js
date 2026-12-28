@@ -446,7 +446,7 @@ Module.register("MirrorLab", {
       const generation=epoch
       phone.hidden=false
       const image=document.createElement("img"),copy=document.createElement("div"),title=document.createElement("strong"),note=document.createElement("p"),refresh=document.createElement("button")
-      title.textContent=({7:"Shopping list",8:"Family chores",10:"Send a video",11:"Share your iPhone screen"})[i]
+      title.textContent=({7:"Shopping list",8:"Family chores",10:"Send a video",11:"YouTube on the mirror"})[i]
       refresh.textContent="New code";refresh.onclick=()=>pair(i)
       note.textContent="Connecting…";copy.append(title,note,refresh);phone.append(image,copy)
       try{
@@ -456,7 +456,7 @@ Module.register("MirrorLab", {
         currentPair=info.key
         const qr=window.qrcode(0,"M");qr.addData(info.url);qr.make()
         image.src=qr.createDataURL(7);image.alt="Scan with your phone"
-        note.textContent="Scan on the same Wi-Fi to "+(i===11?"start a broadcast with Http Screen Mirror. Audio stays on iPhone.":i===10?"upload a video up to 150 MB.":"edit from your phone.")+" Code lasts 10 minutes."
+        note.textContent="Scan on the same Wi-Fi to "+(i===11?"send a YouTube video with sound. Tap Play here.":i===10?"upload a video up to 150 MB.":"edit from your phone.")+" Code lasts 10 minutes."
         let version=0
         poll=setInterval(async()=>{
           if(generation!==epoch)return
@@ -468,14 +468,23 @@ Module.register("MirrorLab", {
             version=status.version
             const media=document.createElement(i===10?"video":"iframe")
             phone.querySelector("video,iframe")?.remove()
+            copy.querySelector("a")?.remove()
+            const youtube=i===11&&/^[a-zA-Z0-9_-]{11}$/.test(status.youtube||"")
             if(i===10){
               media.controls=true;media.autoplay=true;media.playsInline=true
               media.onerror=()=>note.textContent="Video format unavailable. Try H.264 MP4."
               media.src="http://localhost:18769/video?key="+info.key+"&v="+version
+            }else if(youtube){
+              media.title="YouTube video"
+              media.allow="encrypted-media; fullscreen; picture-in-picture"
+              media.allowFullscreen=true
+              media.referrerPolicy="strict-origin-when-cross-origin"
+              media.src="https://www.youtube.com/embed/"+status.youtube+"?playsinline=1"
+              link(copy,"Open in YouTube on this emulator ↗","https://www.youtube.com/watch?v="+status.youtube)
             }else{
               media.sandbox="allow-scripts";media.referrerPolicy="no-referrer";media.src=status.screen
             }
-            image.hidden=true;note.textContent="Leave this page to disconnect.";refresh.textContent="Disconnect"
+            image.hidden=true;note.textContent=youtube?"Tap Play here. Pause playback on your phone.":"Leave this page to disconnect.";refresh.textContent="Disconnect"
             phone.append(media)
           }catch{
             if(generation!==epoch)return
