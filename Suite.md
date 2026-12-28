@@ -50,3 +50,13 @@ Use the pinned repositories below in addons/suite, with addons/configured.js fro
 - [MMM-Remote-Control](https://github.com/Jopyth/MMM-Remote-Control/tree/bed9a50f7a68f91c30ae618a414853dcf38d68c2)
 - [MMM-RemoteYoutube](https://github.com/DreamyChloe/MMM-RemoteYoutube/tree/53e55af45715c6595a116dfef13c512e3d2c63bd)
 - [MMM-VideoPlayer](https://github.com/asimhsidd/MMM-VideoPlayer/tree/d67235562d2cb27d88ccbbdb589f346defc293ff)
+
+## Phone controls
+
+Start-Mirror.ps1 runs Start-Phone.ps1. It starts Phone.cjs with Node.js on the Windows host and uses three ADB tunnels. Phone.html is the mobile editor. Only the pairing service needs inbound TCP 18769. Restrict Windows Firewall to the intended adapter, local IPv4 address, Node executable and home subnet. If DHCP changes the laptop address, restart the phone service and update the rule. Use trusted Wi-Fi only. The service uses ordinary HTTP and the QR code is a temporary access key. Do not share screenshots containing a live code.
+
+Open More and choose Need list or Chores. Scan the code with the phone camera. Add, edit, complete or remove an entry. Both use the existing household data. Keep that page open while editing. Changing pages, logging out, or requesting a new code ends the previous session. Codes expire in ten minutes.
+
+Video player takes one file up to 150 MB per upload. Use H.264 MP4 for compatibility. The service holds the current upload in RAM for the session. Tap play on the mirror if autoplay is blocked.
+
+YouTube uses a screen receiver. Scan the code on the mirror. On an iPhone install [Http Screen Mirror](https://apps.apple.com/us/app/http-screen-mirror/id1581565640), start its broadcast, then enter the port from the app in the phone page. The service uses the connecting phone's local address. Open YouTube on the phone. This requires an embeddable HTTP broadcast at the phone address and port. It is not AirPlay. Audio stays on the phone and protected content may be blank. Other devices on the network may see the broadcast. Stop it on the iPhone when finished, even if the mirror page is closed.

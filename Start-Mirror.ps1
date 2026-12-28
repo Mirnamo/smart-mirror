@@ -30,6 +30,7 @@ Invoke-MirrorDevice reverse tcp:18768 tcp:18768
 if(!(Get-NetTCPConnection -LocalPort 18768 -State Listen -ErrorAction SilentlyContinue)){
  Start-Process "$d\smai\Scripts\python.exe" -ArgumentList ('"'+$PSScriptRoot+'\SmaiBridge.py"') -WindowStyle Hidden -RedirectStandardError "$d\smai-error.log"
 }
+& "$PSScriptRoot\Start-Phone.ps1"
 function Test-MirrorPage {
  Invoke-MirrorDevice shell 'run-as com.termux files/usr/bin/curl -fs --max-time 3 http://localhost:8080/ -o /dev/null'
  return $LASTEXITCODE -eq 0

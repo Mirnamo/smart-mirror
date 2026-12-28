@@ -429,6 +429,62 @@ Module.register("MirrorLab", {
       }
     }
     this.paintForecast()
+    const phone=document.createElement("section")
+    phone.className="phoneCard";phone.hidden=true;cover.before(phone)
+    new ResizeObserver(()=>document.body.style.setProperty("--pair-height",phone.offsetHeight+"px")).observe(phone)
+    let currentPair,epoch=0,poll
+    const bridge=(route,options={})=>fetch("http://localhost:18769/"+route,{headers:{"X-Mirror":"pair"},...options})
+    function disconnect(){
+      epoch++;clearInterval(poll)
+      if(currentPair)bridge("close?key="+currentPair,{keepalive:true}).catch(()=>{})
+      currentPair=null;phone.hidden=true;phone.replaceChildren()
+    }
+    window.addEventListener("pagehide",disconnect)
+    async function pair(i){
+      disconnect()
+      if(![7,8,10,11].includes(i)||!cover.hidden)return
+      const generation=epoch
+      phone.hidden=false
+      const image=document.createElement("img"),copy=document.createElement("div"),title=document.createElement("strong"),note=document.createElement("p"),refresh=document.createElement("button")
+      title.textContent=({7:"Shopping list",8:"Family chores",10:"Send a video",11:"Share your iPhone screen"})[i]
+      refresh.textContent="New code";refresh.onclick=()=>pair(i)
+      note.textContent="Connecting…";copy.append(title,note,refresh);phone.append(image,copy)
+      try{
+        const info=await (await bridge("pair?page="+i,{method:"POST"})).json()
+        if(epoch!==generation)return
+        if(!info.key)throw Error()
+        currentPair=info.key
+        const qr=window.qrcode(0,"M");qr.addData(info.url);qr.make()
+        image.src=qr.createDataURL(7);image.alt="Scan with your phone"
+        note.textContent="Scan on the same Wi-Fi to "+(i===11?"start a broadcast with Http Screen Mirror. Audio stays on iPhone.":i===10?"upload a video up to 150 MB.":"edit from your phone.")+" Code lasts 10 minutes."
+        let version=0
+        poll=setInterval(async()=>{
+          if(generation!==epoch)return
+          try{
+            const response=await bridge("status?key="+info.key)
+            if(!response.ok)throw Error()
+            const status=await response.json()
+            if(generation!==epoch||!status.version||status.version===version)return
+            version=status.version
+            const media=document.createElement(i===10?"video":"iframe")
+            phone.querySelector("video,iframe")?.remove()
+            if(i===10){
+              media.controls=true;media.autoplay=true;media.playsInline=true
+              media.onerror=()=>note.textContent="Video format unavailable. Try H.264 MP4."
+              media.src="http://localhost:18769/video?key="+info.key+"&v="+version
+            }else{
+              media.sandbox="allow-scripts";media.referrerPolicy="no-referrer";media.src=status.screen
+            }
+            image.hidden=true;note.textContent="Leave this page to disconnect.";refresh.textContent="Disconnect"
+            phone.append(media)
+          }catch{
+            if(generation!==epoch)return
+            clearInterval(poll);image.hidden=true;phone.querySelector("video,iframe")?.remove()
+            note.textContent="Session ended. Tap New code to reconnect.";refresh.textContent="New code"
+          }
+        },2000)
+      }catch{if(epoch===generation)note.textContent="Phone service unavailable. Check laptop Wi-Fi and restart Start-Phone.ps1."}
+    }
     this.pageChanged=i=>{
       if(!allowed(i)){go(0);return}
       document.body.dataset.mirrorPage=String(i)
@@ -438,9 +494,10 @@ Module.register("MirrorLab", {
       document.querySelectorAll(".MMM-VideoPlayer video").forEach(v=>{if(i!==10)v.pause()})
       if(i!==11&&this.lastPage===11)this.sendNotification("MMM_REMOTEYOUTUBE_PAUSE")
       this.lastPage=i
-      manageList.hidden=![7,8,9].includes(i)
-      manageList.href=i===7?"http://127.0.0.1:8082":i===8?"http://127.0.0.1:5003":"https://calendar.google.com"
-      manageList.textContent=i===7?"Edit shopping list ↗":i===8?"Manage chores ↗":"Open Google Calendar ↗"
+      manageList.hidden=i!==9
+      manageList.href="https://calendar.google.com"
+      manageList.textContent="Open Google Calendar ↗"
+      pair(i)
       if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),350)
     }
     this.pageChanged(0)
@@ -762,6 +819,7 @@ Module.register("MirrorLab", {
     el(".watch").onclick = () => startCamera(true)
     el(".faces").onclick = () => watching ? this.resetCamera() : openSetup()
     this.logout = this.resetCamera = () => {
+      disconnect()
       clearTimeout(this.departure)
       this.departure = null
       stop()

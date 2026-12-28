@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mirror • Phone</title>
+<style>
+body{margin:7vh auto;padding:0 5%;max-width:540px;background:#081215;color:#edfafa;font:17px/1.55 system-ui}small,a,#msg{color:#99e8d8}h1{font-size:32px}button,input{border:0;border-radius:12px;padding:14px;font:inherit;min-width:0;box-sizing:border-box}input{width:100%;color:white;background:#203136}button{background:#aff1e0;color:#102323;font-weight:600}form,section{display:flex;gap:8px;margin:12px 0;align-items:center}section{border-top:1px solid #344649;padding-top:12px}span{flex:1;overflow-wrap:anywhere}section button{font-size:14px;padding:12px 9px}section button:last-child{background:#352425;color:#ffc8be}
+</style>
+<small>FAMILY MIRROR</small><h1 id="title">Connecting…</h1><main></main><p id="msg"></p>
+<script>
+const key=location.hash.slice(1),main=document.querySelector('main'),msg=document.querySelector('#msg')
+async function api(path,data){
+ const r=await fetch(path,{method:data?'POST':'GET',headers:{'X-Pair':key},body:data instanceof File?data:JSON.stringify(data)})
+ if(!r.ok)throw Error(r.status===403?'Scan a fresh code on the mirror.':r.status===413?'Choose a video under 150 MB.':'Could not sync. Check the mirror and try again.')
+ return r.json()
+}
+async function run(fn){try{await fn()}catch(e){msg.textContent=e.message}}
+run(async()=>{
+ const {page}=await api('/info')
+ document.querySelector('h1').textContent=({7:'Shopping list',8:'Chores',10:'Send a video',11:'Share your screen'})[page]
+ if(page===10){
+ main.innerHTML='<p>Choose a video up to 150 MB. H.264 MP4 works best. The mirror clears the video when you leave this page or the session expires.</p><input type=file accept="video/mp4,video/quicktime,video/webm"><p><button>Send to mirror</button></p>'
+ main.querySelector('button').onclick=()=>run(async()=>{
+ const f=main.querySelector('input').files[0];if(!f||f.size>150*1024*1024)throw Error('Choose a video under 150 MB.')
+ msg.textContent='Sending…';await api('/upload',f);msg.textContent='Sent. Tap play on the mirror if needed.'
+ });return
+ }
+ if(page===11){
+ main.innerHTML='<p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter just the port shown after the colon in the app. Your phone address is detected automatically.</p><input type=number min=1024 max=65535 placeholder="Port number"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p>'
+ main.querySelector('button').onclick=()=>run(async()=>{const p=+main.querySelector('input').value;if(p<1024||p>65535)throw Error('Check the port number.');await api('/screen?port='+p,{});msg.textContent='Check the mirror. Keep the broadcast running.'});return
+ }
+ main.innerHTML='<form><input required maxlength=150 placeholder="New item"><button>Add</button></form><div></div>'
+ const list=main.querySelector('div'),input=main.querySelector('input')
+ async function refresh(){
+ const items=await api('/list')
+ list.replaceChildren()
+ if(!items.length)list.textContent='All caught up.'
+ for(const {text,id} of items){
+ const row=document.createElement('section'),label=document.createElement('span')
+ label.textContent=text;row.append(label)
+ for(const [caption,action] of [['Done','done'],['Edit','edit'],['×','remove']]){
+ const b=document.createElement('button');b.textContent=caption
+ b.onclick=()=>run(async()=>{
+ if(action==='remove'&&!confirm('Remove '+text+'?'))return
+ const value=action==='edit'?prompt('Edit',text):text
+ if(!value?.trim())return
+ await api('/'+action,{id,text:value});await refresh()
+ });row.append(b)
+ }
+ list.append(row)
+ }
+ msg.textContent='Synced • Keep this mirror page open.'
+ }
+ main.querySelector('form').onsubmit=e=>{e.preventDefault();run(async()=>{await api('/add',{text:input.value});input.value='';await refresh()})}
+ await refresh();setInterval(()=>run(refresh),6000)
+})
+</script>

@@ -1,0 +1,99 @@
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const ip=process.argv[2],port=18769,base='http://'+ip+':'+port
+const net=Object.values(require('os').networkInterfaces()).flat().find(n=>n.address===ip)
+if(!net||! /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip))throw Error('Connect to private Wi-Fi')
+const subnet=new (require('net').BlockList)()
+subnet.addSubnet(ip,+net.cidr.split('/')[1])
+let session
+const send=(r,status,data={})=>{r.writeHead(status,{'Content-Type':'application/json'});r.end(JSON.stringify(data))}
+function serve(local){
+ return http.createServer(async(q,r)=>{
+ r.setHeader('Cache-Control','no-store')
+ r.setHeader('X-Content-Type-Options','nosniff')
+ r.setHeader('Referrer-Policy','no-referrer')
+ const fail=(code=403)=>send(r,code)
+ const peer=q.socket.remoteAddress
+ const origin='http://localhost:8080'
+ if(q.headers.host!==(local?'localhost:18769':ip+':18769'))return fail()
+ if(local){
+ if(q.headers.origin===origin)r.setHeader('Access-Control-Allow-Origin',origin)
+ if(q.method==='OPTIONS'){r.setHeader('Access-Control-Allow-Headers','X-Mirror');return send(r,200)}
+ if(!q.url.startsWith('/video?')&&(q.headers.origin!==origin||q.headers['x-mirror']!=='pair'))return fail()
+ }else{
+ if(!subnet.check(peer)||q.headers.origin&&q.headers.origin!==base)return fail()
+ if(q.url==='/'&&q.method==='GET'){
+ r.setHeader('Content-Type','text/html; charset=utf-8');r.setHeader('X-Frame-Options','DENY')
+ return r.end(fs.readFileSync(path.join(__dirname,'Phone.html')))
+ }
+ }
+ try{
+ const url=new URL(q.url,'http://localhost'),route=url.pathname
+ if(local&&route==='/pair'&&q.method==='POST'){
+ const page=Number(url.searchParams.get('page'))
+ if(![7,8,10,11].includes(page))return fail()
+ session={page,key:crypto.randomBytes(20).toString('hex'),end:Date.now()+600000}
+ return send(r,200,{url:base+'/#'+session.key,key:session.key})
+ }
+ const s=session
+ if(!s||Date.now()>s.end||s.key!==(local?url.searchParams.get('key'):q.headers['x-pair']))return fail()
+ if(local){
+ if(route==='/close'){session=null;return send(r,200)}
+ if(route==='/status')return send(r,200,{version:s.version,screen:s.screen})
+ if(route==='/video'&&s.video){
+ const range=/^bytes=(\d+)-(\d*)$/.exec(q.headers.range||'')
+ const start=range?Number(range[1]):0,end=Math.min(Number(range?.[2]||s.video.length-1),s.video.length-1)
+ if(start>end)return fail(416)
+ const h={'Content-Type':s.type,'Accept-Ranges':'bytes','Content-Length':end-start+1}
+ if(range)h['Content-Range']='bytes '+start+'-'+end+'/'+s.video.length
+ r.writeHead(range?206:200,h);return r.end(s.video.subarray(start,end+1))
+ }
+ return fail()
+ }
+ if(route==='/info')return send(r,200,{page:s.page})
+ if(q.method==='POST'&&q.headers.origin!==base)return fail()
+ if(s.page===10&&route==='/upload'&&q.method==='POST'){
+ const type=q.headers['content-type']
+ if(!['video/mp4','video/quicktime','video/webm'].includes(type)||s.busy||!(+q.headers['content-length']<=150*1024*1024))return fail(413)
+ s.busy=true
+ try{
+ const chunks=[]
+ for await(const chunk of q)chunks.push(chunk)
+ const video=Buffer.concat(chunks)
+ if(video.toString('ascii',4,8)!=='ftyp'&&video.toString('hex',0,4)!=='1a45dfa3')return fail(415)
+ s.video=video;s.type=type;s.version=Date.now()
+ return send(r,200)
+ }finally{s.busy=false}
+ }
+ if(s.page===11&&route==='/screen'&&q.method==='POST'){
+ const p=Number(url.searchParams.get('port'))
+ if(!Number.isInteger(p)||p<1024||p>65535||peer===ip)return fail(400)
+ s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return send(r,200)
+ }
+ if(![7,8].includes(s.page))return fail()
+ const shopping=s.page===7
+ const api=shopping?'http://127.0.0.1:18802/api/':'http://127.0.0.1:18503/api/'
+ if(route==='/list'&&q.method==='GET'){
+ const resp=await fetch(api+(shopping?'state':'tasks'))
+ const data=await resp.json()
+ return send(r,200,(shopping?data.items:data).filter(t=>!t.deleted&&!t.done).map(t=>({id:t.id,text:shopping?t.text:t.name})))
+ }
+ if(q.method!=='POST'||!['/add','/edit','/done','/remove'].includes(route)||!(+q.headers['content-length']<2048))return fail()
+ let raw='';q.setEncoding('utf8');for await(const c of q)raw+=c
+ const {id,text}=JSON.parse(raw)
+ if(route!=='/add'&&!/^[\w-]{1,100}$/.test(String(id||'')))return fail(400)
+ if(['/edit','/add'].includes(route)&&(!text?.trim()||text.length>150))return fail(400)
+ let target=api+(shopping?'items':'tasks')+(route==='/add'?'':'/'+id)
+ let method=route==='/add'?'POST':route==='/remove'?'DELETE':'PUT'
+ let body=shopping?{text}:{name:text}
+ if(route==='/done'){
+ body={done:true}
+ if(shopping){method='POST';target+='/complete'}
+ }
+ const response=await fetch(target,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ send(r,response.ok?200:422)
+ }catch{fail(502)}
+ }).listen(port,local?'127.0.0.1':ip)
+}
+setInterval(()=>{if(session&&Date.now()>session.end)session=null},10000)
+serve(true);serve(false)
+

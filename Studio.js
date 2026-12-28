@@ -151,7 +151,30 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .suiteMenu[hidden],#mirrorWelcome .suiteMenu button[hidden]{display:none!important}
     #mirrorWelcome .suiteMenu a,#mirrorWelcome .manageList {color:var(--tone,#beece5);font:18px/48px sans-serif;text-align:center}
     #mirrorWelcome .manageList {position:absolute;top:92px;left:10%;width:80%;pointer-events:auto}
-    body:is([data-mirror-page="7"],[data-mirror-page="8"],[data-mirror-page="9"]) .region.top.center {top:150px!important}
+    body[data-mirror-page="9"] .region.top.center {top:150px!important}
+    .region.top.center .MMM-Meteo .MET {width:100%;max-width:820px;margin:auto;text-align:center;gap:22px;font-size:clamp(18px,3vw,26px)}
+    .MMM-Meteo .MET_now {justify-content:center;margin:12px auto}
+    .MMM-Meteo .MET_label {justify-content:center;color:#a9e7de;opacity:1}
+    .MMM-Meteo .MET_label::after {display:none}
+    .MMM-Meteo .MET_day {grid-template-columns:14% 12% 10% 1fr 10%;gap:2%;min-height:clamp(42px,6vh,72px);border-bottom:1px solid #213335;padding:0 3%}
+    .MMM-Meteo .MET_dayName,.MMM-Meteo .MET_min {opacity:.85}
+    .MMM-Meteo .MET_max {text-align:right}
+    .MMM-Meteo .MET_days,.MMM-MyPrayerTimes table {background:linear-gradient(135deg,#0c2022,#091115);border:1px solid #273f42;border-radius:22px;padding:18px 3%;box-sizing:border-box}
+    .MMM-MyPrayerTimes .wrapper {max-width:none!important;width:100%}
+    .MMM-MyPrayerTimes .module-content::before {content:"Prayer times";display:block;text-align:center;font:300 clamp(28px,5vw,42px)/1.5 system-ui;margin:3vh auto;color:#d4f7ef}
+    .MMM-MyPrayerTimes .module-content table {margin:auto;width:100%!important;max-width:820px;table-layout:fixed;border-spacing:0;border-collapse:separate}
+    .MMM-MyPrayerTimes .module-content table td {width:33.33%!important;font:400 clamp(16px,3.4vw,28px)/1.4 system-ui;color:#d9e9e9;text-align:left;padding:clamp(12px,2.4vh,30px) 1%;border-bottom:1px solid #243739}
+    .MMM-MyPrayerTimes .module-content table tr:last-child td {border:0}
+    .MMM-MyPrayerTimes .module-content table td:nth-child(2) {text-align:center;color:#a9f1dc;font-weight:600;font-variant-numeric:tabular-nums}
+    .MMM-MyPrayerTimes .module-content table td:last-child {text-align:right;direction:rtl}
+    #mirrorWelcome .phoneCard:not([hidden]) {position:absolute;inset:105px 5% auto;max-height:calc(100vh - 140px);overflow:auto;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:18px;padding:16px;background:#0c1b20;border:1px solid #30474c;border-radius:22px;text-align:left;pointer-events:auto;font:18px/1.4 system-ui}
+    #mirrorWelcome .phoneCard img {width:min(29vw,200px);border-radius:10px;image-rendering:pixelated}
+    #mirrorWelcome .phoneCard div {flex:1;min-width:120px}
+    #mirrorWelcome .phoneCard strong {font-size:clamp(18px,3.5vw,28px);color:#c4f5ee}
+    #mirrorWelcome .phoneCard p {margin:8px 0;font-size:clamp(14px,2.5vw,18px);color:#cfdfdf}
+    #mirrorWelcome .phoneCard :is(video,iframe) {border:0;width:100%;height:52vh;background:black}
+    body:is([data-mirror-page="7"],[data-mirror-page="8"]) .region.top.center {top:calc(132px + var(--pair-height,240px))!important}
+    body:is([data-mirror-page="10"],[data-mirror-page="11"]) .region.top.center {display:none!important}
     .MMM-MyGCalendar :is(.gcal-month-title,.gcal-day-number,.gcal-day-month-tag) {color:#edfafa!important}
     .MMM-MyGCalendar .gcal-today {background:#24515b!important}
     .MMM-MyGCalendar .gcal-today .gcal-day-number {background:#1569bd!important}
@@ -735,5 +758,6 @@ window.mirrorStudio = function(root,settings,current) {
   }
   return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;dockSize.disconnect();watcher.disconnect();clearInterval(playerTimer);clearInterval(calendarTimer);close()},remove:n=>localStorage.removeItem(key(n))}
 }
+
 
 
