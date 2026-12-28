@@ -1,0 +1,554 @@
+/* Per-profile studio for MirrorLab. All user strings are inserted as text. */
+window.mirrorStudio = function(root,settings,current) {
+  const make=(tag,parent,text,cls)=>{
+    const e=document.createElement(tag)
+    if(cls)e.className=cls
+    if(text!==undefined)e.textContent=text
+    parent.append(e)
+    return e
+  }
+  const button=(p,text,fn)=>{const b=make("button",p,text);b.onclick=fn;return b}
+  const row=p=>make("div",p,undefined,"stRow")
+  const input=(p,label,type="text",value="")=>{
+    const l=make("label",p,label),i=make("input",l)
+    i.type=type;i.value=value;i.maxLength=120
+    return i
+  }
+  const choice=(p,label,values)=>{
+    const select=make("select",make("label",p,label))
+    for(const v of values)select.add(new Option(v,v))
+    return select
+  }
+  const key=n=>"MirrorLab.personal.1."+n
+  const date=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")
+  const period=()=>{const h=new Date().getHours();return h>=6&&h<18?"Morning":"Night"}
+  const layouts={
+    Morning:["Clock","Weather","Calendar","Reminders","Skincare","Fitness","News","Compliment"],
+    Night:["Clock","Reminders","Skincare","Calendar","Weather","Fitness","Compliment","News"]
+  }
+  const themes={
+    Minimalist:["#e6ebee","#182128","sans-serif"],
+    Elegant:["#f4d798","#184040","serif"],
+    Colorful:["#ffbecd","#602b67","sans-serif"],
+    Futuristic:["#76fff6","#103e70","monospace"]
+  }
+  const nav=root.querySelector("nav")
+  const strip=document.createElement("div")
+  strip.className="nowPlaying"
+  strip.hidden=true
+  root.insertBefore(strip,nav)
+  const info=button(strip,"",()=>open("Apple Music"))
+  function coverImage(parent,large=false){
+    const img=make("img",parent)
+    img.hidden=true
+    img.style.cssText=large?"width:min(42vw,240px);aspect-ratio:1;object-fit:cover;border-radius:16px;display:block;margin:18px auto":"float:left;width:64px;height:64px;object-fit:cover;border-radius:10px;margin-right:12px"
+    img.onerror=()=>{img.hidden=true}
+    return s=>{
+      if(!s.art){img.hidden=true;img.removeAttribute("src");return}
+      img.alt=(s.album||s.title||"Album")+" cover"
+      if(img.getAttribute("src")!==s.art)img.src=s.art
+      img.hidden=false
+    }
+  }
+  const dashboardCover=coverImage(info)
+  const badge=make("small",info,"APPLE MUSIC")
+  const song=make("strong",info)
+  const artist=make("span",info)
+  const prev=button(strip,"⏮",()=>syncPlayer("previous"))
+  const play=button(strip,"▶",()=>syncPlayer(play.dataset.action))
+  const nextTrack=button(strip,"⏭",()=>syncPlayer("next"))
+  function volumeControls(parent,send){
+    const group=make("div",parent,undefined,"musicVolume")
+    const down=button(group,"−",()=>send("quieter"))
+    const level=make("span",group,"Vol")
+    const up=button(group,"+",()=>send("louder"))
+    down.setAttribute("aria-label","Lower media volume")
+    up.setAttribute("aria-label","Raise media volume")
+    return s=>{
+      group.hidden=!s.maxVolume
+      level.textContent=Math.round(100*s.volume/s.maxVolume)+"%"
+      down.disabled=s.volume===0
+      up.disabled=s.volume===s.maxVolume
+    }
+  }
+  const showVolume=volumeControls(strip,a=>syncPlayer(a))
+  prev.setAttribute("aria-label","Previous track")
+  nextTrack.setAttribute("aria-label","Next track")
+  let pendingPlayer=false,disposed=false,queuedAction=null,confirmation=null
+  const welcome=root.querySelector(".cover")
+  async function syncPlayer(action="status"){
+    if(disposed||document.hidden||current()==="Guest"||!welcome.hidden||!tools.hidden)return
+    if(pendingPlayer){
+      if(action!=="status")queuedAction=action
+      return
+    }
+    if(action==="louder"||action==="quieter")confirmation=null
+    else if(action!=="status"){
+      confirmation={action,title:song.textContent,until:Date.now()+3500}
+      badge.textContent="APPLE MUSIC · SENDING…"
+    }
+    pendingPlayer=true
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),2500)
+    try{
+      const resp=await fetch("http://127.0.0.1:18765/"+action,{method:"POST",headers:{"X-Mirror":"music"},signal:abort.signal})
+      const s=await resp.json()
+      if(disposed||current()==="Guest"||!welcome.hidden)return
+      showVolume(s)
+      dashboardCover(s)
+      badge.textContent="APPLE MUSIC  ·  "+(s.demo?"TEST":s.playing?"NOW PLAYING":s.message?"IDLE":"PAUSED")
+      if(confirmation){
+        const c=confirmation
+        const changed=c.action==="play"?s.playing:c.action==="pause"?!s.playing:s.title!==c.title
+        if(changed||s.message)confirmation=null
+        else badge.textContent=Date.now()<c.until?"APPLE MUSIC · WAITING…":"No change · Check Apple Music"
+      }
+      song.textContent=s.title||"Open Apple Music"
+      artist.textContent=s.message||[s.artist,s.album].filter(Boolean).join(" · ")
+      play.textContent=s.playing?"Ⅱ":"▶"
+      play.dataset.action=s.playing?"pause":"play"
+      play.setAttribute("aria-label",s.playing?"Pause":"Play")
+      for(const b of [prev,play,nextTrack])b.hidden=!!s.message
+      strip.hidden=false
+    }catch{
+      dashboardCover({})
+      badge.textContent="PLAYER OFFLINE"
+      song.textContent="Check Mirror Music"
+      artist.textContent="Tap for setup"
+      for(const b of [prev,play,nextTrack])b.hidden=true
+      strip.hidden=current()==="Guest"||!welcome.hidden
+    }
+    finally{clearTimeout(timer);pendingPlayer=false}
+    if(queuedAction){
+      const queued=queuedAction
+      queuedAction=null
+      syncPlayer(queued)
+    }else if(action!=="status")setTimeout(()=>syncPlayer(),400)
+  }
+  const watcher=new MutationObserver(()=>{strip.hidden=true;syncPlayer()})
+  watcher.observe(welcome,{attributes:true,attributeFilter:["hidden"]})
+  const playerTimer=setInterval(()=>syncPlayer(),3000)
+  const board=document.createElement("div")
+  board.className="stBoard"
+  root.insertBefore(board,nav)
+  root.insertBefore(strip,nav)
+  const deck=make("div",board,undefined,"stGrid")
+  const tools=make("div",root,undefined,"stTools")
+  tools.hidden=true
+  const skin=make("style",root)
+  make("style",root,`
+    #mirrorWelcome .stBoard {position:absolute;inset:0;background:black;overflow:hidden;color:var(--text)}
+    #mirrorWelcome .stBoard:before,#mirrorWelcome .cover:before {content:"";position:absolute;inset:0;background:var(--wall);background-size:cover;background-position:center;pointer-events:none;z-index:-1}
+    #mirrorWelcome .stBoard,#mirrorWelcome .cover {isolation:isolate}
+    @keyframes mirrorAurora {0%{background-position:0% 20%}100%{background-position:100% 80%}}
+    #mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before {background-size:240% 220%;animation:mirrorAurora 12s ease-in-out infinite alternate}
+    @media(prefers-reduced-motion:reduce){#mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before{animation:none}}
+    #mirrorWelcome .stGrid {position:absolute;inset:7% 5% 19%;display:grid;grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:1.5vh 4vw}
+    #mirrorWelcome .stGrid button {border:none;border-radius:0;text-align:left;border-top:1px solid #ffffff38;background:transparent;padding:1vh 0;overflow:hidden;color:inherit;font:var(--sz)/1.28 var(--face);white-space:pre-line;overflow-wrap:anywhere;min-height:0}
+    #mirrorWelcome .stGrid button:nth-child(even){text-align:right}
+    #mirrorWelcome .stGrid span {display:block;color:var(--tone);text-transform:uppercase;font:500 14px sans-serif;letter-spacing:2px;margin-bottom:8px}
+    #mirrorWelcome .stGrid b {font-weight:400;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+    #mirrorWelcome .stGrid em {display:block;font:300 min(6.2vw,calc(var(--sz) * 2.3)) var(--face);letter-spacing:-1px}
+    #mirrorWelcome .stGrid button:active {border-color:var(--tone)}
+    #mirrorWelcome .stGrid button:disabled {opacity:1}
+    #mirrorWelcome .stBoard[data-theme=Futuristic] button {border-color:#62dcd9;box-shadow:inset 0 9px 24px -20px cyan}
+    #mirrorWelcome .stBoard[data-theme=Minimalist] button {border:0}
+    #mirrorWelcome .stBoard[data-theme=Colorful] button:nth-child(3n) span {color:#99f8ff}
+    #mirrorWelcome .stBoard[data-theme=Colorful] button:nth-child(3n+1) span {color:#ffdd86}
+    #mirrorWelcome .stTools {position:absolute;inset:0;background:linear-gradient(155deg,#132f32,#04090c 55%);overflow:auto;pointer-events:auto;z-index:5;text-align:left;padding:5vh 7vw;font:20px/1.45 sans-serif}
+    #mirrorWelcome .stTools h2 {color:#ffdf9f;font:34px serif;text-transform:none;letter-spacing:0;margin:0}
+    #mirrorWelcome .stTools button,#mirrorWelcome .editor button {padding:0 14px;border-radius:16px;font-size:17px}
+    #mirrorWelcome .stRow {display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:12px 0}
+    #mirrorWelcome .stTools label {display:block;color:#b3cac6;margin:14px 0}
+    #mirrorWelcome .stTools input,#mirrorWelcome .stTools select {display:block;margin-top:6px;background:#071316;border:1px solid #547775;color:white;border-radius:12px;padding:14px;font:19px sans-serif;width:100%;box-sizing:border-box}
+    #mirrorWelcome .stTools a {color:#a2f4df;display:block;padding:16px 0}
+    #mirrorWelcome .stTools .stRow span {flex:1;overflow-wrap:anywhere}
+    #mirrorWelcome .stTiles,#mirrorWelcome .editor {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+    #mirrorWelcome .stTiles button {min-height:82px;background:#14292d;color:#c5f7eb;font-size:20px}
+    #mirrorWelcome .editor button {touch-action:none;margin:0;user-select:none}
+    #mirrorWelcome .editor .moving {outline:2px solid #ffde97;color:#ffde97}
+    #mirrorWelcome .preferences details {border-top:1px solid #436261;margin-top:14px;padding:10px 0}
+    #mirrorWelcome .preferences summary {color:#b9ebde;padding:8px 0;cursor:pointer}
+    #mirrorWelcome .preferences input[type=file]{width:65%;font-size:15px}
+    #mirrorWelcome .preferences input[type=color]{width:68px;height:42px;padding:2px}
+    #mirrorWelcome .preferences input[type=range]{width:52%;padding:0}
+    #mirrorWelcome .preferences select {max-width:59%}
+    #mirrorWelcome .prefActions {z-index:1}
+    #mirrorWelcome nav {bottom:10vh}
+    #mirrorWelcome .nowPlaying {position:absolute;left:50%;transform:translateX(-50%);bottom:17vh;width:min(89vw,790px);display:flex;align-items:center;gap:6px;padding:10px 15px;border:1px solid #325451;border-radius:22px;background:#081515;pointer-events:auto}
+    #mirrorWelcome .nowPlaying button {padding:0;width:60px;min-height:60px;border:0;background:transparent;font-size:24px;touch-action:manipulation}
+    #mirrorWelcome .nowPlaying button:active {background:#35605b}
+    #mirrorWelcome .musicVolume {display:flex;align-items:center;justify-content:center;gap:5px}
+    #mirrorWelcome .musicVolume button {flex:none;width:48px;padding:0;font-size:25px}
+    #mirrorWelcome .musicVolume button:disabled {opacity:.45}
+    #mirrorWelcome .musicVolume span {min-width:46px;text-align:center;font-size:16px}
+    @media(max-width:580px){#mirrorWelcome .nowPlaying {flex-wrap:wrap} #mirrorWelcome .nowPlaying>button:first-child {flex-basis:100%}}
+    #mirrorWelcome .nowPlaying button:first-child {flex:1;min-width:0;text-align:left}
+    #mirrorWelcome .nowPlaying button:nth-child(3) {background:#b9ebde;color:#07201e}
+    #mirrorWelcome .nowPlaying button>* {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #mirrorWelcome .nowPlaying small {font:12px sans-serif;letter-spacing:1.5px;color:#98dbcc}
+    #mirrorWelcome .nowPlaying strong {font:500 22px sans-serif;color:white;margin:4px 0}
+    #mirrorWelcome .nowPlaying span {font:16px sans-serif;color:#c0d0cf}
+    #mirrorWelcome nav button {font-size:16px;padding:0 11px}
+  `)
+  const group=make("div",settings)
+  settings.querySelector(".fields").before(group)
+  const section=title=>{const d=make("details",group);make("summary",d,title);return d}
+  const look=section("Theme, background & type")
+  const theme=choice(look,"Theme",Object.keys(themes))
+  const wall=choice(look,"Background",["Black","Gradient","Animated","Photo"])
+  const file=input(look,"Photo","file");file.accept="image/*"
+  const photoStatus=make("small",look)
+  const font=choice(look,"Typeface",["Theme default","sans-serif","serif","monospace","cursive"])
+  const size=input(look,"Text size","range");size.min=16;size.max=30
+  const color=input(look,"Text color","color")
+  const layout=section("Morning & night • arrange widgets")
+  const mode=choice(layout,"Dashboard",["Automatic","Morning","Night","Classic"])
+  const edit=choice(layout,"Editing",["Morning","Night"])
+  make("small",layout,"Morning starts at 6 AM, night at 6 PM. Drag one tile onto another to swap them. Classic uses the original dashboard.")
+  const editor=make("div",layout,undefined,"editor")
+  const voice=section("Assistant & accounts")
+  const assistant=choice(voice,"Assistant",["Local readout","Gemini","Alexa","Off"])
+  const lang=choice(voice,"Readout language",["en-US","en-GB","es-ES","fr-FR","ar-EG"])
+  const rate=input(voice,"Speech speed","range");rate.min=.6;rate.max=1.6;rate.step=.1
+  const provider=choice(voice,"Calendar",["Local only","Google","Outlook","iCloud"])
+  const account=input(voice,"Account label")
+  make("small",voice,"External services use this browser’s signed-in session. Labels do not isolate accounts. Never enter a password here.")
+  let p={},data={},draft,photo,loading=false,version=0,drag=null
+  const clone=x=>JSON.parse(JSON.stringify(x))
+  function drawEditor(){
+    editor.replaceChildren()
+    const order=draft[edit.value]
+    order.forEach((name,i)=>{
+      const b=make("button",editor,name)
+      b.onpointerdown=e=>{drag=i;b.setPointerCapture(e.pointerId);b.classList.add("moving")}
+      b.onpointercancel=()=>{drag=null;b.classList.remove("moving")}
+      b.onpointerup=e=>{
+        const target=document.elementFromPoint(e.clientX,e.clientY)
+        const j=Array.from(editor.children).indexOf(target)
+        if(j>=0&&drag!==null){const tmp=order[j];order[j]=order[drag];order[drag]=tmp}
+        drag=null;drawEditor()
+      }
+    })
+  }
+  edit.onchange=drawEditor
+  theme.onchange=()=>{settings.querySelector("select").value={"Minimalist":"#a9d7ff",Elegant:"#f4d798",Colorful:"#ffc1d8",Futuristic:"#b9ebde"}[theme.value];font.value="Theme default";wall.value=theme.value==="Minimalist"?"Black":"Gradient"}
+  file.onchange=async()=>{
+    if(!file.files.length)return
+    const ticket=++version
+    loading=true
+    try {
+      const img=await createImageBitmap(file.files[0])
+      if(ticket!==version){img.close();return}
+      const canvas=document.createElement("canvas"),scale=Math.min(1,1000/Math.max(img.width,img.height))
+      canvas.width=img.width*scale;canvas.height=img.height*scale
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height)
+      img.close();photo=canvas.toDataURL("image/jpeg",.74);wall.value="Photo";photoStatus.textContent="Photo ready. Tap Save."
+    } catch {photoStatus.textContent="Choose a readable JPG or PNG."}
+    finally {if(ticket===version)loading=false}
+  }
+  const controls={theme,wall,font,size,color,mode,assistant,lang,rate,provider,account}
+  const initial={theme:"Elegant",wall:"Gradient",font:"Theme default",size:20,color:"#faf7ef",mode:"Automatic",assistant:"Local readout",lang:"en-US",rate:1,provider:"Local only",account:""}
+  function fill(v){
+    version++;loading=false
+    group.querySelectorAll("details").forEach(d=>d.open=false)
+    for(const [k,c] of Object.entries(controls))c.value=v[k]??initial[k]
+    draft=clone(v.layouts||layouts);edit.value=period();drawEditor()
+    file.value="";photo=v.photoData||"";photoStatus.textContent=photo?"Photo stored locally":""
+  }
+  function collect(v){
+    if(loading||wall.value==="Photo"&&!photo){look.open=true;photoStatus.textContent=loading?"Wait for the photo to finish loading.":"Choose a photo first.";look.scrollIntoView();return false}
+    for(const [k,c] of Object.entries(controls))v[k]=c.value
+    v.layouts=draft;v.photoData=v.wall==="Photo"?photo:""
+    return true
+  }
+  const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music","Assistant"]
+  const launcher=button(nav,"Apps",()=>open())
+  nav.insertBefore(launcher,nav.lastChild)
+  const read=()=>{try{return JSON.parse(localStorage.getItem(key(current())))||{}}catch{return {}}}
+  function persist(next){
+    try{localStorage.setItem(key(current()),JSON.stringify(next));data=next;tick();return true}
+    catch {alert("Storage full. Free space before saving.");return false}
+  }
+  const list=n=>data[n]||[]
+  const routine=()=>period()+" skincare"
+  const stamp=()=>date()+"T"+new Date().toTimeString().slice(0,5)
+  const upcoming=n=>list(n).filter(x=>!x.done&&(n!=="Calendar"||x.when.slice(0,10)>=date())).sort((a,b)=>a.when.localeCompare(b.when))
+  const short=x=>x?x.when.replace(date()+"T","").replace("T"," ")+"  "+x.title:""
+  function content(name){
+    const now=new Date()
+    switch(name){
+      case "Clock":return now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:!p.fullDay})+"\n"+now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})
+      case "Weather":return document.querySelector(".module.weather .bright")?.textContent.trim()||document.querySelector(".module.weather .module-content")?.innerText.trim()||"Loading weather…"
+      case "Compliment":return document.querySelector(".module.compliments .module-content")?.innerText.trim()||"Welcome, "+current()
+      case "News":return document.querySelector(".module.newsfeed .module-content")?.innerText.trim()||"Waiting for headlines"
+      case "Fitness":return list(name).filter(x=>x.when===date()).reduce((a,x)=>a+x.minutes,0)+" min today"
+      case "Skincare":return list(routine()).find(x=>x.done!==date())?.title||(list(routine()).length?"Routine complete":"Plan your routine")
+      case "Calendar":return short(upcoming(name)[0])||"No upcoming events"
+      case "Reminders":return short(upcoming(name)[0])||"All caught up"
+    }
+  }
+  const visible={Clock:"clock",Calendar:"calendar",Weather:"weather",News:"newsfeed",Compliment:"compliments"}
+  function tick(){
+    if(board.hidden||!p.layouts)return
+    const order=p.layouts[p.mode==="Automatic"?period():p.mode]
+    deck.replaceChildren()
+    order.forEach((name,i)=>{
+      if(visible[name]&&!p[visible[name]])return
+      const b=button(deck,"",()=>open(name))
+      b.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
+      make("span",b,name)
+      const value=content(name)
+      if(name==="Clock"||name==="Weather"&&value.length<12){
+        const [main,sub]=value.split("\n")
+        make("em",b,main)
+        make("b",b,sub||document.querySelector(".module.weather header")?.textContent||"")
+      }else make("b",b,value)
+    })
+  }
+  function apply(values){
+    p={...initial,...values}
+    data=read()
+    launcher.hidden=current()==="Guest"
+    board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
+    strip.hidden=true
+    strip.style.bottom=p.layouts?"9vh":"17vh"
+    deck.style.bottom="21vh"
+    board.dataset.theme=p.theme
+    const [tone,base,family]=themes[p.theme]||themes.Elegant
+    const vars={"--tone":p.accent||tone,"--text":p.color,"--sz":p.size+"px","--face":p.font==="Theme default"?family:p.font,
+      "--wall":p.wall==="Black"?"#000":p.wall==="Photo"&&p.photoData?"linear-gradient(#0008,#000b),url("+p.photoData+")":"radial-gradient(ellipse at 20% 5%,"+base+",transparent 62%),linear-gradient(145deg,#010306 53%,"+base+")"}
+    for(const [k,v] of Object.entries(vars))root.style.setProperty(k,v)
+    root.classList.toggle("motion",p.wall==="Animated")
+    skin.textContent=p.layouts?`
+      #mirrorWelcome .cover .hello,#mirrorWelcome .cover time,#mirrorWelcome .cover .name {font-family:var(--face)}
+      #mirrorWelcome .cover .hello,#mirrorWelcome .cover time {color:var(--text)}
+      #mirrorWelcome .cover .hello {font-size:min(8vw,calc(var(--sz) * 2.1))}
+      #mirrorWelcome .cover .date {color:var(--tone)}
+      #mirrorWelcome .stGrid button {text-shadow:0 1px 5px black}
+      #mirrorWelcome .inkNote {top:50%;left:50%;transform:translate(-50%,-50%)}
+      #mirrorWelcome nav {bottom:2vh}
+      #mirrorWelcome .stBoard {--theme-tone:${tone}}
+      `:""
+    tick()
+  }
+  const link=(label,url,parent=tools)=>{
+    const a=make("a",parent,label)
+    a.href=url;a.target="_blank";a.rel="noopener noreferrer"
+    a.onclick=e=>{
+      const win=window.open(url,"_blank")
+      e.preventDefault()
+      if(win)win.opener=null
+      else {const box=input(tools,"Open in your browser","text",url);box.readOnly=true;box.select()}
+    }
+  }
+  const say=text=>make("p",tools,text)
+  let poll
+  const close=()=>{clearTimeout(poll);tools.hidden=true;tools.classList.remove("playerView");tools.replaceChildren();window.speechSynthesis?.cancel()}
+  function open(name){
+    close()
+    tools.hidden=false;tools.scrollTop=0
+    const header=row(tools)
+    make("h2",header,name||"Personal apps")
+    if(name)button(header,"Apps",()=>open())
+    button(header,"Dashboard",close)
+    make("small",tools,current()+"   ·   "+period())
+    if(!name){
+      const tiles=make("div",tools,undefined,"stTiles")
+      for(const title of appNames) if(title!=="Assistant"||p.assistant!=="Off")button(tiles,title,()=>open(title))
+      say("Saved locally on this mirror. Anyone who selects your profile can view your entries.")
+      return
+    }
+    if(name==="Apple Music"){
+      tools.replaceChildren()
+      tools.classList.add("playerView")
+      make("style",tools,`
+        #mirrorWelcome .stTools.playerView{padding:0;background:#091014;overscroll-behavior:contain;scroll-behavior:smooth}
+        #mirrorWelcome .playerView .playerTop{position:sticky;top:0;z-index:2;height:9vh;min-height:52px;display:flex;align-items:center;justify-content:space-between;background:#080e12ed;padding:0 5vw}
+        #mirrorWelcome .playerView .playerTop strong{font:600 15px sans-serif;letter-spacing:3px}
+        #mirrorWelcome .playerView .playerTop button{border:none;background:none;font-size:18px;color:#cbede5}
+        #mirrorWelcome .playerView .stage{min-height:calc(100% - max(52px,9vh));box-sizing:border-box;isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;background:linear-gradient(150deg,#234341,#0b1017 80%)}
+        #mirrorWelcome .playerView .stage:before{content:"";position:absolute;inset:-12%;background:var(--art) center/cover;filter:blur(50px) brightness(.42);z-index:-2}
+        #mirrorWelcome .playerView .stage:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,#05090cf5);z-index:-1}
+        #mirrorWelcome .sleeve{width:min(76vw,41vh);aspect-ratio:1;border-radius:5%;overflow:hidden;box-shadow:0 22px 52px #0008;background:radial-gradient(circle,#122126 3%,#83b6a9 3.5% 15%,transparent 16% 48%,#102125 49%),repeating-radial-gradient(circle,#12191f 0 3px,#263437 4px);position:relative}
+        #mirrorWelcome .sleeve img{width:100%!important;height:100%;margin:0!important;border-radius:0!important}
+        #mirrorWelcome .playerView .stage h2{font:600 clamp(26px,4.8vw,46px)/1.15 sans-serif;color:white;letter-spacing:-.8px}
+        #mirrorWelcome .trackCopy{width:86%;overflow-wrap:anywhere}
+        #mirrorWelcome .trackCopy div{margin-top:8px;font-size:clamp(16px,2.7vw,24px);color:#d6dedf}
+        #mirrorWelcome .playerView .transport{display:flex;align-items:center;gap:6vw}
+        #mirrorWelcome .playerView .transport button{display:grid;place-items:center;background:none;border:0;padding:0;width:64px;height:64px}
+        #mirrorWelcome .playerView .transport button:nth-child(2){color:#091014;background:white;border-radius:50%;width:clamp(64px,9vh,96px);height:clamp(64px,9vh,96px)}
+        #mirrorWelcome .playerView .transport svg{height:34px;margin:0;width:34px;fill:currentColor}
+        #mirrorWelcome .playerView .transport button:disabled{opacity:.45}
+        #mirrorWelcome .playerView .stage .musicVolume{gap:24px}
+        #mirrorWelcome .playerView .stage .musicVolume button{border-radius:50%;background:#ffffff0f}
+        #mirrorWelcome .playerView .stage .scrollHint{color:#a8d7ce;background:none;border:none;font-size:16px;letter-spacing:1px}
+        #mirrorWelcome .playerView .musicLinks{padding:4vh 8vw 8vh;scroll-margin-top:9vh;min-height:85vh}
+      `)
+      const top=make("div",tools,undefined,"playerTop")
+      button(top,"⌄  Dashboard",close)
+      make("strong",top,"APPLE MUSIC")
+      button(top,"Apps",()=>open())
+      const stage=make("section",tools,undefined,"stage")
+      const panelCover=coverImage(make("div",stage,undefined,"sleeve"),true)
+      const copy=make("div",stage,undefined,"trackCopy")
+      const titleLine=make("h2",copy,"Connecting…")
+      const details=make("div",copy)
+      const bar=make("div",stage,undefined,"transport")
+      function icon(btn,label,path){
+        btn.setAttribute("aria-label",label)
+        btn.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+      }
+      const previous=button(bar,"",()=>update("previous"))
+      icon(previous,"Previous","M4 4h3v16H4zM20 4v16L8 12z")
+      let playing=false, pending=false
+      const toggle=button(bar,"Play",()=>update(playing?"pause":"play"))
+      icon(toggle,"Play","M6 3v18l15-9z")
+      const next=button(bar,"Next",()=>update("next"))
+      icon(next,"Next","M17 4h3v16h-3zM4 4v16l12-8z")
+      const panelVolume=volumeControls(stage,a=>update(a))
+      button(stage,"QR code & favorites  ↓",()=>links.scrollIntoView({behavior:"smooth"})).className="scrollHint"
+      const links=make("section",tools,undefined,"musicLinks")
+      make("h2",links,"Listen on iPhone")
+      const enable=value=>[previous,toggle,next].forEach(b=>b.disabled=!value)
+      const update=async(action="status")=>{
+        if(pending||!tools.contains(bar))return
+        clearTimeout(poll)
+        pending=true
+        const abort=new AbortController()
+        const timer=setTimeout(()=>abort.abort(),3000)
+        try{
+          const r=await fetch("http://127.0.0.1:18765/"+action,{method:"POST",headers:{"X-Mirror":"music"},signal:abort.signal})
+          const s=await r.json()
+          panelVolume(s)
+          panelCover(s)
+          if(s.art)stage.style.setProperty("--art","url("+s.art+")")
+          else stage.style.removeProperty("--art")
+          titleLine.textContent=s.title||"Apple Music"
+          details.textContent=s.message||[s.demo?"Demo":null,s.artist,s.album].filter(Boolean).join(" · ")
+          playing=s.playing
+          icon(toggle,playing?"Pause":"Play",playing?"M5 4h5v16H5zM14 4h5v16h-5z":"M6 3v18l15-9z")
+          enable(!s.message)
+        }catch{
+          panelCover({})
+          titleLine.textContent="Player offline"
+          details.textContent="Open Mirror Music on Android and check notification access. You can still use the iPhone links below."
+          enable(false)
+        }finally{
+          pending=false
+          clearTimeout(timer)
+          if(tools.contains(bar))poll=setTimeout(()=>update(),action==="status"?3000:350)
+        }
+      }
+      enable(false)
+      update()
+      make("small",links,"Controls use the tablet’s active Apple Music account across all profiles.")
+      make("p",links,"Scan to open Apple Music or a saved favorite on your phone.")
+      const favorites=data.appleMusic||[]
+      const picked=choice(links,"QR destination",["Apple Music home",...favorites.map(x=>x.title)])
+      const tile=make("div",links)
+      tile.style.textAlign="center"
+      function display(){
+        tile.replaceChildren()
+        const item=favorites[picked.selectedIndex-1]
+        const href=item?.url||"https://music.apple.com/"
+        const qr=window.qrcode(0,"M")
+        qr.addData(href);qr.make()
+        const image=make("img",tile)
+        image.alt="Scan to open "+picked.value
+        image.src=qr.createDataURL(6)
+        image.style.cssText="width:min(31vh,75vw);image-rendering:pixelated"
+        if(item)button(row(tile),"Remove favorite",()=>{
+          if(persist({...data,appleMusic:favorites.filter(x=>x!==item)}))open(name)
+        })
+      }
+      picked.selectedIndex=favorites.length
+      picked.onchange=display
+      display()
+      const title=input(links,"Favorite name"),url=input(links,"Apple Music share link","url")
+      url.maxLength=600
+      const msg=make("small",links)
+      button(links,"Save favorite",()=>{
+        let u
+        try {u=new URL(url.value.trim())} catch {}
+        if(!u||u.origin!=="https://music.apple.com"||u.username||u.password||u.href.length>600||u.pathname==="/"){
+          msg.textContent="Paste a music.apple.com playlist, song or album link.";return
+        }
+        const label=title.value.trim()
+        if(!label||favorites.some(x=>x.title===label)){msg.textContent="Choose a unique name.";return}
+        if(persist({...data,appleMusic:[...favorites,{title:label,url:u.href}]}))open(name)
+      })
+      make("p",links,"Favorites stay with this mirror profile. The mirror browser shares one sign-in across profiles.")
+      link("Open Apple Music on the mirror ↗","https://music.apple.com/",links)
+      return
+    }
+    if(name==="Assistant"){
+      const text=["Clock","Calendar","Reminders","Fitness"].filter(n=>!visible[n]||p[visible[n]]).map(n=>n+". "+content(n)).join(". ")
+      say(text)
+      button(tools,"Read aloud",()=>{
+        if(!window.speechSynthesis){say("Speech is unavailable in this browser.");return}
+        const u=new SpeechSynthesisUtterance(text)
+        u.lang=p.lang;u.rate=Number(p.rate)
+        u.onerror=()=>{if(!tools.hidden)say("Speech unavailable. Check the device voice settings.")}
+        speechSynthesis.speak(u)
+      })
+      if(p.assistant==="Gemini")link("Open Gemini ↗","https://gemini.google.com/app")
+      if(p.assistant==="Alexa")link("Open Alexa ↗","https://alexa.amazon.com/")
+      return
+    }
+    if(!appNames.includes(name)){
+      say(content(name))
+      if(name==="Weather")for(const mod of document.querySelectorAll(".module.weather"))say(mod.innerText)
+      return
+    }
+    const skinCare=name==="Skincare", fitness=name==="Fitness", cal=name==="Calendar"
+    if(cal){
+      say("Personal calendar · "+(p.account||current()))
+      const urls={Google:"https://calendar.google.com/",Outlook:"https://outlook.live.com/calendar/",iCloud:"https://www.icloud.com/calendar/"}
+      if(urls[p.provider])link("Open "+p.provider+" calendar ↗",urls[p.provider])
+      make("small",tools,"Mirror events stay on this device. External calendars open separately.")
+    }
+    if(name==="Reminders")say("Due items appear here and on your dashboard. No background alarms.")
+    if(fitness)say(content(name))
+    const part=skinCare?choice(tools,"Daily routine",["Morning","Night"]):null
+    if(part)part.value=period()
+    const title=input(tools,skinCare?"Routine step":fitness?"Activity":cal?"Event":"Reminder")
+    const when=skinCare?null:input(tools,fitness?"Minutes":"Date and time",fitness?"number":"datetime-local",fitness?"20":stamp())
+    const add=button(tools,"Add",()=>{
+      if(!title.value.trim()||when&&!when.value||fitness&&(!Number.isInteger(+when.value)||+when.value<1||+when.value>1440)){
+        error.textContent="Enter a title and valid details.";return
+      }
+      const id=groupName()
+      const item={title:title.value.trim(),when:fitness?date():when?.value||"",done:false}
+      if(fitness)item.minutes=+when.value
+      if(persist({...data,[id]:[...list(id),item]})){title.value="";error.textContent="";draw()}
+    })
+    add.style.color="#b9ebde"
+    const error=say(""),entries=make("div",tools)
+    const groupName=()=>skinCare?part.value+" skincare":name
+    function draw(){
+      entries.replaceChildren()
+      const id=groupName()
+      const sorted=[...list(id)]
+      if(!skinCare)sorted.sort((a,b)=>a.when.localeCompare(b.when)*(fitness?-1:1))
+      for(const item of sorted){
+        const line=row(entries)
+        const done=skinCare?item.done===date():item.done
+        const label=make("span",line,fitness?item.when+" · "+item.title+" · "+item.minutes+" min":short(item))
+        if(done)label.style.textDecoration="line-through"
+        if(!cal&&!fitness)button(line,done?"Undo":"Done",()=>{
+          const items=list(id).map(x=>x===item?{...x,done:done?false:skinCare?date():true}:x)
+          if(persist({...data,[id]:items}))draw()
+        })
+        const del=button(line,"Delete",()=>{
+          if(del.textContent==="Delete"){del.textContent="Confirm";return}
+          if(persist({...data,[id]:list(id).filter(x=>x!==item)}))draw()
+        })
+      }
+      if(fitness)tools.querySelector("p").textContent=content(name)
+    }
+    if(part)part.onchange=draw
+    draw()
+  }
+  return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;watcher.disconnect();clearInterval(playerTimer);close()},remove:n=>localStorage.removeItem(key(n))}
+}
+

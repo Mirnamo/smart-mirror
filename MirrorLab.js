@@ -1,0 +1,792 @@
+Module.register("MirrorLab", {
+  getScripts() { return [this.file("face.js"),this.file("qrcode.js"),this.file("Studio.js")] },
+  defaults: { name: "Owner" },
+  start() {
+    this.key = "MirrorLab.family.v1"
+    this.family = []
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.key))
+      if (Array.isArray(saved)) this.family = saved.filter(n => typeof n === "string" && n.trim())
+      if (!this.family.length && !localStorage.getItem("MirrorLab.partnerAdded")) {
+        this.family = ["Partner"]
+        localStorage.setItem(this.key, JSON.stringify(this.family))
+        localStorage.setItem("MirrorLab.partnerAdded","1")
+      }
+    } catch {}
+    this.active = "Guest"
+    this.sequence = 0
+  },
+  notificationReceived(event, payload) {
+    if (event === "MIRROR_PERSON_DETECTED") {
+      clearTimeout(this.departure)
+      this.departure = null
+      this.onArrival?.()
+    }
+    if (event === "MIRROR_FACE_RESULT") this.finishScan?.(payload)
+    if (event === "MIRROR_PERSON_LEFT" && !this.departure) {
+      this.departure = setTimeout(() => {
+        this.departure = null
+        this.logout?.()
+      }, 6000)
+    }
+  },
+  getDom() {
+    const root = document.createElement("div")
+    root.id = "mirrorWelcome"
+    root.innerHTML = `
+      <style>
+        #mirrorWelcome {position:fixed; inset:0; z-index:1000; pointer-events:none; font:20px/1.35 sans-serif;color:#f9f6ec;text-align:center}
+        #mirrorWelcome button {pointer-events:auto; font:500 19px sans-serif; min-height:52px; padding:0 24px; border-radius:40px; background:black; border:1px solid #45605d; color:#d7eee7}
+        #mirrorWelcome button:active {opacity:.7}
+        #mirrorWelcome .cover {position:absolute; inset:0;pointer-events:auto;background:radial-gradient(ellipse at 50% 29%,#123435 0%,#040e11 35%,black 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto}
+        #mirrorWelcome [hidden] {display:none!important}
+        #mirrorWelcome .date {font-size:16px;text-transform:uppercase;letter-spacing:3px;color:#bee0d7}
+        #mirrorWelcome time {font:200 clamp(44px,9vh,96px)/1.3 Roboto,sans-serif}
+        #mirrorWelcome svg {height:25vh;margin:3vh 0;max-width:90%}
+        #mirrorWelcome .hello {font:normal clamp(32px,6.7vw,72px)/1.2 serif}
+        #mirrorWelcome .name {font:italic clamp(42px,9vw,90px)/1.2 serif;color:#f4d798}
+        #mirrorWelcome .enter {margin:7vh 0 12px;background:#b9ebde;color:#081d1c;min-width:270px;height:64px}
+        #mirrorWelcome .switch {border:none;background:none}
+        #mirrorWelcome .picker {position:absolute;inset:0;pointer-events:auto;overflow:auto;background:radial-gradient(ellipse at top,#123435,black 75%)}
+        #mirrorWelcome .sheet {max-width:520px;margin:auto;padding:12vh 6vw 40px}
+        #mirrorWelcome .sheet h1 {font:normal 42px serif; text-transform:none;margin:15px 0 32px;color:ivory}
+        #mirrorWelcome .choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+        #mirrorWelcome .choices button {border-radius:22px;padding:18px 8px;background:#091819;overflow-wrap:anywhere}
+        #mirrorWelcome .choices button[aria-pressed=true] {border-color:#b9ebde;background:#173534}
+        #mirrorWelcome .choices span {display:grid;place-items:center;width:64px;height:64px;border:1px solid #c5aa73;border-radius:50%;margin:0 auto 10px;color:#f4d798;font:italic 36px serif}
+        #mirrorWelcome .sheet button {margin-top:12px}
+        #mirrorWelcome .sheet input {background:#061314;color:white;padding:15px;border:1px solid #bee0d7;border-radius:12px;font:22px sans-serif;width:90%}
+        #mirrorWelcome .sheet small {display:block;margin-top:20px;color:#bee0d7}
+        #mirrorWelcome .name,#mirrorWelcome nav button {overflow-wrap:anywhere;max-width:90vw}
+        #mirrorWelcome .cover {justify-content:safe center}
+        #mirrorWelcome nav {position:absolute;bottom:12vh;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+        #mirrorWelcome nav button {padding:0 13px;font-size:17px}
+      </style>
+      <nav><button>Welcome</button><button>Photo test</button></nav>
+      <div class="cover">
+        <div class="date"></div><time></time>
+        <svg viewBox="0 0 300 220" aria-hidden="true" fill="none" stroke="#eacb8e">
+          <circle cx="150" cy="110" r="96" opacity=".25"/>
+          <ellipse cx="150" cy="110" rx="142" ry="63" transform="rotate(-22 150 110)" opacity=".42"/>
+          <path fill="#ffdea0" d="M56 37l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM241 142l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
+          <circle cx="217" cy="41" r="4" fill="#ffdea0"/>
+          <g class="day" stroke-width="3" stroke-linecap="round">
+            <path d="M85 121h130m-109 13h88m-67 13h46M108 121a42 42 0 0 1 84 0M150 55v12m-47 7 9 9m76 0 9-9m-109 29 11 3m102 0 11-3"/>
+          </g>
+          <path class="night" fill="#ffdea0" d="M165 54a57 57 0 1 0 41 80 50 50 0 0 1-41-80Z"/>
+        </svg>
+        <div class="hello"></div><div class="name"></div>
+        <button class="enter">Open dashboard　→</button>
+        <button class="switch">Switch profile</button>
+        <button class="faces">Face setup</button>
+      </div>
+      <div class="picker" hidden>
+        <div class="sheet">
+          <div class="date">Family profiles</div>
+          <h1>Who’s here?</h1>
+          <div class="choices"></div>
+          <form hidden>
+            <input aria-label="First name" placeholder="First name" maxlength="20" autocomplete="off" required>
+            <button class="enter">Save profile</button>
+          </form>
+          <small role="alert"></small>
+          <button class="manage">Manage profiles</button>
+          <button class="back">Back</button>
+        </div>
+      </div>`
+    const el = selector => root.querySelector(selector)
+    const cover = el(".cover")
+    const lab = this.photoPanel()
+    root.append(lab)
+    lab.hidden = true
+    const render = () => {
+      const now = new Date(), h = now.getHours()
+      const night = h < 6 || h >= 18
+      el(".night").style.display = night ? "" : "none"
+      el(".day").style.display = night ? "none" : ""
+      el(".date").textContent = now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})
+      el("time").textContent = now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:!prefs.fullDay})
+      el(".hello").textContent = this.scan ? "Checking for a match…" : prefs.greeting || "Good " + (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening") + ","
+      el(".name").textContent = this.scan ? "" : this.active
+      el(".enter").hidden = !!this.scan
+      signIn.hidden = !!this.scan || !enrolled().length
+      el(".switch").textContent = this.scan ? "Choose manually" : "Switch profile"
+      el("nav button").textContent = this.active + " · Welcome"
+      studio.tick()
+    }
+    const picker = el(".picker"), choices = el(".choices"), form = el("form")
+    const input = el("input"), message = el("small"), manage = el(".manage")
+    const names = () => [this.config.name, ...this.family, "Guest"]
+    const cancelScan = () => {
+      clearTimeout(this.scanTimer)
+      this.scan = null
+    }
+    cancelScan()
+    const select = name => {
+      misses = 0
+      cancelScan()
+      this.active = name
+      studio.close()
+      settings.hidden = true
+      applyPreferences()
+      notes.close()
+      picker.hidden = true
+      render()
+    }
+    const save = family => {
+      try { localStorage.setItem(this.key, JSON.stringify(family)) }
+      catch { message.textContent = "Couldn’t save. Enable local storage and try again."; return false }
+      this.family = family
+      return true
+    }
+    const show = (mode = "pick") => {
+      if (watching) stop()
+      cancelScan()
+      picker.hidden = false
+      picker.scrollTop = 0
+      const adding = mode === "add", editing = mode === "edit"
+      el("h1").textContent = adding ? "Add a profile" : editing ? "Remove a profile" : "Who’s here?"
+      form.hidden = !adding
+      manage.hidden = mode !== "pick" || !this.family.length
+      message.textContent = adding ? "Names are stored in this browser." : ""
+      el(".back").onclick = () => mode === "pick" ? select(this.active) : show()
+      choices.replaceChildren()
+      if (adding) { input.value = ""; input.focus(); return }
+      const tile = (initial, label, action) => {
+        const button = document.createElement("button")
+        const icon = document.createElement("span")
+        icon.textContent = initial
+        icon.setAttribute("aria-hidden","true")
+        button.append(icon,label)
+        button.onclick = action
+        choices.append(button)
+        return button
+      }
+      for (const name of editing ? this.family : names()) {
+        if (!editing) {
+          const button = tile(Array.from(name)[0].toUpperCase(),name,()=>select(name))
+          button.setAttribute("aria-pressed", String(name === this.active))
+        } else tile("−",name,()=>{
+          choices.replaceChildren()
+          el("h1").textContent = "Remove " + name + "?"
+          tile("−","Remove",()=>{
+            if (!notes.removeInbox(name)) { message.textContent = "Could not remove inbox."; return }
+            localStorage.removeItem(faceKey(name))
+            localStorage.removeItem(prefKey(name))
+            studio.remove(name)
+            if (!save(this.family.filter(n => n !== name))) return
+            if (this.active === name) this.active = this.config.name
+            render()
+            show()
+          })
+          tile("×","Cancel",()=>show("edit"))
+        })
+      }
+      if (!editing) tile("+","Add profile",()=>show("add"))
+    }
+    form.onsubmit = event => {
+      event.preventDefault()
+      const name = input.value.trim().replace(/\s+/g," ")
+      if (!name || names().some(n => n.toLowerCase() === name.toLowerCase())) {
+        message.textContent = "Enter a unique first name."
+        return
+      }
+      if (save([...this.family,name])) select(name)
+    }
+    manage.onclick = () => show("edit")
+    el(".switch").onclick = () => { if (watching) stop(); show() }
+    this.resetWelcome = () => {
+      this.present = false
+      cover.hidden = false
+      lab.hidden = true
+      select("Guest")
+    }
+    this.finishScan = result => {
+      if (!this.scan || result?.id !== this.scan) return
+      stop()
+      if (result.matched === true && names().includes(result.name) && result.name !== "Guest") {
+        select(result.name)
+        cover.hidden = true
+      } else {
+        show()
+        message.textContent = "Couldn’t confirm a match. Choose a profile or use Guest."
+      }
+    }
+    this.beginScan = () => {
+      if (this.present || !picker.hidden) return
+      this.resetWelcome()
+      this.present = true
+      const id = this.scan = ++this.sequence
+      render()
+      this.scanTimer = setTimeout(() => this.finishScan({id}), 12000)
+      this.sendNotification("MIRROR_SCAN_REQUEST", {id})
+    }
+    const faceKey = name => "MirrorLab.face.v1." + name
+    const setup = document.createElement("div")
+    setup.className = "picker"
+    setup.hidden = true
+    setup.innerHTML = `<div class="sheet" style="padding-top:5vh">
+      <div class="date">Family profiles</div><h1>Face setup</h1>
+      <select aria-label="Choose a family member" style="font:22px sans-serif;padding:12px;border-radius:12px"></select>
+      <small class="record"></small>
+      <video muted autoplay playsinline style="display:block;margin:12px auto;width:100%;max-height:26vh;transform:scaleX(-1)"></video>
+      <div role="status"></div>
+      <small>Enroll only yourself. This browser stores a face template, not photos. Anyone using the mirror can switch profiles.</small>
+      <button class="previewFace">Start camera</button>
+      <button class="captureFace">Save my face</button>
+      <button class="forget">Delete face</button><br>
+      <button class="watch">Start recognition</button>
+      <button class="done">Back</button></div>`
+    root.append(setup)
+    const video = el("video"), list = el("select"), info = el('[role="status"]')
+    let generation = 0, stream, watching = false, busy = false, models
+    let misses = 0, checking = false, periodic = false, interval, watchdog
+    const toggle = document.createElement("button")
+    toggle.style.cssText = "position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:15px;min-height:40px;white-space:nowrap;padding:0 15px"
+    root.append(toggle)
+    const labelChecks = () => {
+      toggle.textContent = !periodic ? "Start 15s camera checks" :
+        checking ? "Checking · Pause" : "Pause camera checks" + (misses ? " · "+misses+"/3 missed" : "")
+      toggle.setAttribute("aria-pressed",String(periodic))
+    }
+    labelChecks()
+    const stop = () => {
+      clearTimeout(watchdog)
+      checking = false
+      labelChecks()
+      generation++
+      watching = busy = false
+      stream?.getTracks().forEach(t => t.stop())
+      video.srcObject = stream = null
+      video.hidden = true
+      el(".faces").textContent = "Face setup"
+
+      cancelScan()
+    }
+    const logout = document.createElement("button")
+    logout.textContent = "Log out"
+    logout.onclick = () => this.logout()
+    el("nav").append(logout)
+    const signIn = document.createElement("button")
+    signIn.textContent = "Face sign-in"
+    signIn.onclick = () => startCamera(true)
+    cover.insertBefore(signIn, el(".switch"))
+    signIn.hidden = true
+    this.stopCamera?.()
+    this.stopCamera = stop
+    const members = () => names().filter(n => n !== "Guest")
+    const notes = createMirrorNotes(root, () => this.active, members)
+    const prefKey = name => "MirrorLab.preferences.v1." + name
+    const options = {
+      fullDay:"24-hour clock", date:"Welcome date", art:"Sun and moon",
+      clock:"Clock", calendar:"Calendar", weather:"Weather and forecast",
+      compliments:"Compliments", newsfeed:"News headlines", preview:"Show drawings on dashboard",
+      photo:"Photo test button"
+    }
+    const defaults = {greeting:"",accent:"#f4d798",fullDay:false,date:true,art:true,
+      clock:true,calendar:true,weather:true,compliments:true,newsfeed:true,preview:true,photo:true}
+    let prefs
+    const settings = document.createElement("div")
+    settings.className = "picker preferences"
+    settings.hidden = true
+    settings.innerHTML = `<style>
+      #mirrorWelcome .preferences {z-index:4;text-align:left}
+      #mirrorWelcome .preferences .sheet {padding:5vh 6vw 110px}
+      #mirrorWelcome .preferences h1 {font-size:34px;margin-bottom:16px;overflow-wrap:anywhere}
+      #mirrorWelcome .preferences label {display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:49px;border-bottom:1px solid #233739;font-size:18px}
+      #mirrorWelcome .preferences input[type=checkbox] {width:23px;height:23px;accent-color:#b9ebde}
+      #mirrorWelcome .preferences input[type=text] {width:100%;box-sizing:border-box;font-size:18px;margin:6px 0}
+      #mirrorWelcome .preferences select {font:18px sans-serif;background:#142929;color:white;padding:6px;border-radius:8px}
+      #mirrorWelcome .prefActions {position:fixed;bottom:0;left:0;right:0;background:#040c0e;display:flex;justify-content:center;gap:8px;padding:12px 0}
+      #mirrorWelcome .prefActions button {padding:0 15px;font-size:17px}
+      #mirrorWelcome .prefActions .savePrefs {background:#b9ebde;color:#092320}
+      #mirrorWelcome .hello {overflow-wrap:anywhere;max-width:92%}
+      #mirrorWelcome.noPreview .inkNote {display:none}
+      body.hasMirrorNote.hideInk .module.compliments {visibility:visible}
+    </style>
+    <div class="sheet"><div class="date">Profile settings</div><h1></h1>
+    <label for="mirrorGreeting">Greeting before your name</label>
+    <input id="mirrorGreeting" type="text" maxlength="32" placeholder="Automatic by time of day">
+    <label>Accent color<select><option value="#f4d798">Gold</option><option value="#b9ebde">Mint</option><option value="#ffc1d8">Rose</option><option value="#c8b9ff">Lavender</option><option value="#a9d7ff">Sky</option></select></label>
+    <div class="fields"></div><small role="alert"></small></div>
+    <div class="prefActions"><button class="resetPrefs">Defaults</button><button class="cancelPrefs">Cancel</button><button class="savePrefs">Save</button></div>`
+    root.append(settings)
+    const field = s => settings.querySelector(s)
+    for (const [id,title] of Object.entries(options)) {
+      if(id==="clock") field(".fields").insertAdjacentHTML("beforeend",'<small class="date">Dashboard</small>')
+      const label=document.createElement("label")
+      label.innerHTML=title+'<input type="checkbox" name="'+id+'">'
+      field(".fields").append(label)
+    }
+    const style = document.createElement("style")
+    root.append(style)
+    const gear = document.createElement("button")
+    gear.textContent="Settings"
+    el("nav").insertBefore(gear,logout)
+    this.disposeStudio?.()
+    const studio=window.mirrorStudio(root,settings,()=>this.active)
+    this.disposeStudio=studio.dispose
+    const applyPreferences = () => {
+      prefs={...defaults}
+      try { Object.assign(prefs,JSON.parse(localStorage.getItem(prefKey(this.active)))) } catch {}
+      gear.hidden=this.active==="Guest"
+      el(".cover .date").hidden=!prefs.date
+      el(".cover svg").style.display=prefs.art?"":"none"
+      el(".name").style.color=prefs.accent
+      el(".cover svg").style.stroke=prefs.accent
+      el(".cover .enter").style.background=prefs.accent===defaults.accent?"#b9ebde":prefs.accent
+      el("nav button:nth-child(2)").hidden=!prefs.photo
+      root.classList.toggle("noPreview",!prefs.preview)
+      document.body.classList.toggle("hideInk",!prefs.preview)
+      style.textContent=["clock","calendar","weather","compliments","newsfeed"].filter(id=>!prefs[id])
+        .map(id=>".module."+id+"{display:none!important}").join("\n")
+      MM.getModules().withClass("clock").enumerate(m=>{
+        m.config.timeFormat=prefs.fullDay?24:12
+        m.config.showPeriod=true
+        m.updateDom(0)
+      })
+      studio.apply(prefs)
+    }
+    const fill = values => {
+      studio.fill(values)
+      field("#mirrorGreeting").value=values.greeting
+      field("select").value=values.accent
+      for(const id of Object.keys(options))field('[name="'+id+'"]').checked=values[id]
+      field("[role=alert]").textContent=""
+    }
+    gear.onclick=()=>{
+      lab.hidden=true
+      field("h1").textContent=this.active
+      fill(prefs)
+      settings.hidden=false
+      settings.scrollTop=0
+    }
+    field(".resetPrefs").onclick=()=>fill(defaults)
+    field(".cancelPrefs").onclick=()=>{settings.hidden=true}
+    field(".savePrefs").onclick=()=>{
+      const next={greeting:field("#mirrorGreeting").value.trim(),accent:field("select").value}
+      if(!studio.collect(next))return
+      for(const id of Object.keys(options))next[id]=field('[name="'+id+'"]').checked
+      try { localStorage.setItem(prefKey(this.active),JSON.stringify(next)) }
+      catch { field("[role=alert]").textContent="Storage full. Changes were not saved."; return }
+      settings.hidden=true
+      applyPreferences()
+      render()
+    }
+    applyPreferences()
+    const enrolled = () => members().filter(n => localStorage.getItem(faceKey(n)))
+    const refresh = () => {
+      const saved = enrolled().includes(list.value)
+      el(".record").textContent = saved ? "Face saved on this device" : "No face saved"
+      el(".forget").hidden = !saved
+      el(".forget").textContent = "Delete face"
+      el(".captureFace").hidden = !stream || saved
+      el(".previewFace").hidden = !!stream || saved
+      el(".watch").hidden = !enrolled().length
+    }
+    const openSetup = () => {
+      stop()
+      render()
+      list.replaceChildren(...members().map(n => new Option(n,n)))
+      if (members().includes(this.active)) list.value = this.active
+      setup.hidden = false
+      info.textContent = "Camera off"
+      refresh()
+    }
+    list.onchange = () => { stop(); info.textContent = "Camera off"; refresh() }
+    el(".done").onclick = () => { stop(); setup.hidden = true; render() }
+    el(".forget").onclick = e => {
+      if (e.target.textContent === "Delete face") { e.target.textContent = "Confirm deletion"; return }
+      localStorage.removeItem(faceKey(list.value))
+      info.textContent = "Face deleted"
+      refresh()
+    }
+    const f = window.faceapi
+    const detect = () => f.detectAllFaces(video,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.4}))
+    const describe = () => detect().withFaceLandmarks(true).withFaceDescriptors()
+    const rank = vector => enrolled().map(name => ({
+      name, distance:f.euclideanDistance(vector,JSON.parse(localStorage.getItem(faceKey(name))))
+    })).sort((a,b)=>a.distance-b.distance)
+    const fail = () => {
+      stop()
+      setup.hidden = true
+      this.resetWelcome()
+      show()
+      message.textContent = "Camera or face model unavailable. Choose a profile manually."
+    }
+    const monitor = async token => {
+      const id = this.scan
+      let attempts = 0
+      while (generation === token && this.scan === id) {
+        const results = await describe()
+        if (generation !== token || this.scan !== id) return
+        if (results.length) {
+          const [best,next] = results.length === 1 ? rank(results[0].descriptor) : []
+          const matched = !!best && best.distance < .5 && (!next || next.distance-best.distance > .07)
+            if (!matched && results.length === 1 && ++attempts < 3) {
+              await new Promise(resolve => setTimeout(resolve,400))
+              continue
+            }
+          this.finishScan({id,matched,name:best?.name})
+          return
+        }
+        await new Promise(resolve => setTimeout(resolve,350))
+      }
+    }
+    const pauseChecks = () => {
+      periodic = false
+      clearInterval(interval)
+      if (checking) stop()
+      misses = 0
+      labelChecks()
+    }
+    const unavailable = () => {
+      pauseChecks()
+      toggle.textContent = "Camera unavailable · Retry"
+    }
+    const sample = async token => {
+      const standby = !cover.hidden && this.active === "Guest"
+      const frame = document.createElement("canvas")
+      frame.width = video.videoWidth
+      frame.height = video.videoHeight
+      frame.getContext("2d").drawImage(video,0,0)
+      stream.getTracks().forEach(t => t.stop())
+      video.srcObject = stream = null
+      const task = f.detectAllFaces(frame,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.4}))
+      const results = await (standby ? task.withFaceLandmarks(true).withFaceDescriptors() : task)
+      if (generation !== token) return
+      stop()
+      if (standby) {
+        if (!results.length) return
+        const [best,next] = results.length === 1 ? rank(results[0].descriptor) : []
+        this.present = false
+        this.beginScan()
+        this.finishScan({id:this.scan,matched:!!best && best.distance < .5 && (!next || next.distance-best.distance > .07),name:best?.name})
+      } else {
+        misses = results.length ? 0 : misses+1
+        if (misses >= 3) this.logout()
+        labelChecks()
+      }
+    }
+    const tick = () => {
+      if (!periodic || document.hidden || !picker.hidden || !lab.hidden || !setup.hidden || watching || checking || this.scan) return
+      startCamera("presence")
+    }
+    toggle.onclick = () => {
+      if (periodic) return pauseChecks()
+      periodic = true
+      labelChecks()
+      interval = setInterval(tick,15000)
+    }
+    root.addEventListener("pointerdown", e => { if (checking && e.target !== toggle) stop() },true)
+    const startCamera = async auto => {
+      stop()
+      const token = generation
+      checking = auto === "presence"
+      if (checking) {
+        labelChecks()
+        watchdog = setTimeout(unavailable,12000)
+      } else if (auto) {
+        setup.hidden = true
+        watching = true
+        this.present = false
+        this.beginScan()
+        el(".faces").textContent = "Stop camera"
+      }
+      info.textContent = "Starting camera…"
+      try {
+        const media = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480},audio:false})
+        if (token !== generation) { media.getTracks().forEach(t => t.stop()); return }
+        stream = media
+        stream.getVideoTracks()[0].onended = () => { if (generation === token) checking ? unavailable() : fail() }
+        video.hidden = false
+        video.srcObject = stream
+        await video.play()
+        await f.tf.setBackend("cpu")
+        if (token !== generation) return
+        if (!models) models = Promise.all([f.nets.tinyFaceDetector,f.nets.faceLandmark68TinyNet,f.nets.faceRecognitionNet].map(net=>net.loadFromUri(this.file(""))))
+        await models
+        if (token !== generation) return
+        if (checking) {
+          await new Promise(resolve => setTimeout(resolve,600))
+          if (generation === token) await sample(token)
+          return
+        }
+        if (!auto) {
+          refresh()
+          while (generation === token) {
+            if (!busy) {
+              const faces = await detect()
+              if (generation !== token) return
+              if (!busy) info.textContent = faces.length === 1 ? "One face detected. Ready to save." :
+                faces.length ? "Please have only one person in view." : "Looking for a face…"
+            }
+            await new Promise(resolve => setTimeout(resolve,800))
+          }
+          return
+        }
+        await monitor(token)
+      } catch { models = null; if (token === generation) checking ? unavailable() : fail() }
+    }
+    el(".previewFace").onclick = () => startCamera(false)
+    el(".watch").onclick = () => startCamera(true)
+    el(".faces").onclick = () => watching ? this.resetCamera() : openSetup()
+    this.logout = this.resetCamera = () => {
+      clearTimeout(this.departure)
+      this.departure = null
+      stop()
+      setup.hidden = true
+      this.resetWelcome()
+    }
+    this.onArrival = () => {
+      if (!document.hidden && !this.present && !watching && cover.hidden === false && picker.hidden && setup.hidden && this.active === "Guest" && enrolled().length) startCamera(true)
+    }
+    el(".captureFace").onclick = async () => {
+      if (busy || !stream) return
+      busy = true
+      const token = generation
+      info.textContent = "Checking face…"
+      try {
+        const results = await describe()
+        if (token !== generation) return
+        if (results.length !== 1) { info.textContent = "Show one face and try again."; return }
+        const vector = results[0].descriptor
+        if (rank(vector)[0]?.distance < .5) { info.textContent = "This face already has a profile."; return }
+        localStorage.setItem(faceKey(list.value),JSON.stringify(Array.from(vector)))
+        stop()
+        info.textContent = "Saved. Start recognition when ready."
+        refresh()
+      } catch { if (token === generation) info.textContent = "Couldn’t save. Check camera and browser storage." }
+      finally { if (token === generation) busy = false }
+    }
+    el(".enter").onclick = () => { this.present = true; cover.hidden = true }
+    el("nav button").onclick = () => { notes.close(); lab.hidden = true; cover.hidden = false; render() }
+    el("nav button:nth-child(2)").onclick = () => { lab.hidden = !lab.hidden }
+    this.cleanupCamera?.()
+    const leave = () => { if (document.hidden) { pauseChecks(); this.resetCamera() } }
+    document.addEventListener("visibilitychange",leave)
+    this.cleanupCamera = () => { pauseChecks(); document.removeEventListener("visibilitychange",leave) }
+    clearInterval(this.timer)
+    this.timer = setInterval(render, 10000)
+    render()
+    notes.close()
+    return root
+  },
+  photoPanel() {
+    const panel = document.createElement("section")
+    panel.style.cssText = "position:fixed;left:4vw;right:4vw;bottom:4vh;background:#10181f;border:1px solid #394953;border-radius:24px;padding:20px;color:white;font:22px/1.4 sans-serif;text-align:center;pointer-events:auto;z-index:1000"
+    panel.innerHTML = '<small style="color:#83dfcb">MIRROR LAB　/　ANDROID</small><h2>Guest</h2><div>Tap a profile or test photos</div>'
+    const title = panel.querySelector("h2")
+    const status = panel.querySelector("div")
+    panel.style.bottom = "21vh"
+    title.textContent = "Photo test"
+    status.textContent = "Compare three sample photos"
+    for (const label of ["Close","Test photos"]) {
+      const btn = document.createElement("button")
+      btn.textContent = label
+      btn.style.cssText = "background:#bef6ed;border:0;border-radius:30px;padding:14px 20px;margin:15px 5px 0;font:20px sans-serif"
+      btn.onclick = async () => {
+        if (label === "Close") { panel.hidden = true; return }
+        title.textContent = label
+        const buttons = panel.querySelectorAll("button")
+        buttons.forEach(b => b.disabled = true)
+        try {
+          status.textContent = "Loading local models…"
+          const f = window.faceapi
+          await f.tf.setBackend("cpu")
+          const root = this.file("")
+          for (const net of [f.nets.tinyFaceDetector,f.nets.faceLandmark68TinyNet,f.nets.faceRecognitionNet]) await net.loadFromUri(root)
+          const vectors = []
+          for (const name of ["obama","obama2","biden"]) {
+            status.textContent = "Reading photo " + (vectors.length+1) + " of 3"
+            const img = await f.fetchImage(this.file(name+".jpg"))
+            const result = await f.detectSingleFace(img,new f.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:0.2})).withFaceLandmarks(true).withFaceDescriptor()
+            if (!result) throw Error("No face in "+name)
+            vectors.push(result.descriptor)
+          }
+          const [a,b,c] = vectors
+          const same = f.euclideanDistance(a,b), other = f.euclideanDistance(a,c)
+          title.textContent = same < .55 && other >= .55 ? "Both checks passed" : "Check results"
+          status.textContent = "Same person " + same.toFixed(3) + "  ·  Different person " + other.toFixed(3) + "  ·  Cutoff 0.55"
+        } catch(e) { status.textContent = String(e) }
+        finally { buttons.forEach(b => b.disabled = false) }
+      }
+      panel.append(btn)
+    }
+    return panel
+  }
+})
+
+
+
+
+function createMirrorNotes(root, current, members) {
+  const key = name => "MirrorLab.ink.v1." + name
+  const read = name => {
+    try { return JSON.parse(localStorage.getItem(key(name)) || "[]") }
+    catch { return [] }
+  }
+  const save = (name,items) => {
+    try { localStorage.setItem(key(name),JSON.stringify(items)); return true }
+    catch { return false }
+  }
+  const launch = document.createElement("button")
+  const nav = root.querySelector("nav")
+  nav.insertBefore(launch,nav.lastChild)
+  const host = document.createElement("div")
+  root.insertBefore(host,root.querySelector(".cover"))
+  host.innerHTML = `
+    <style>
+      body.hasMirrorNote .module.compliments {visibility:hidden}
+      #mirrorWelcome .inkNote {position:absolute;top:61%;left:44%;transform:translate(-50%,-26%);width:min(50vw,350px);padding:12px;background:#081615;border-color:#5a8580}
+      #mirrorWelcome .inkNote img {display:block;width:100%;margin-top:5px}
+      #mirrorWelcome .inkApp {position:absolute;inset:0;background:#050e10;pointer-events:auto;overflow:auto;padding:60px 5vw 22px}
+      #mirrorWelcome .inkApp section {max-width:660px;margin:auto}
+      #mirrorWelcome .inkRow {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+      #mirrorWelcome .inkApp strong {font:italic 36px serif;color:#ffdda1}
+      #mirrorWelcome .inkApp button {font-size:18px;padding:0 18px;background:#0b1c20}
+      #mirrorWelcome .inkApp button.primary,#mirrorWelcome button.inkLaunch {background:#b9ebde;color:#092320}
+      #mirrorWelcome .inkApp canvas,#mirrorWelcome .inkApp img {width:100%;display:block;aspect-ratio:2/1;background:#081616;border-radius:16px;border:1px solid #345753;box-sizing:border-box}
+      #mirrorWelcome .inkApp canvas {touch-action:none;user-select:none}
+      #mirrorWelcome .inkApp select {font:20px sans-serif;background:#142929;color:white;padding:10px;border-radius:12px}
+      #mirrorWelcome .inkApp button.dot {padding:0;width:44px;min-height:44px;border:4px solid #050e10}
+      #mirrorWelcome .inkApp button.dot[aria-pressed=true] {outline:2px solid white}
+      #mirrorWelcome .inkApp small {color:#b1cbc5}
+      #mirrorWelcome .inkApp article {margin:24px auto;border-top:1px solid #345753}
+      #mirrorWelcome .inkApp [role=status] {color:#ffdda1}
+    </style>
+    <button class="inkNote" hidden></button>
+    <div class="inkApp" hidden><section>
+      <div class="inkRow"><strong>Mirror notes</strong><button class="exit">Dashboard</button></div>
+      <div class="inkRow"><label>To　<select aria-label="Recipient"></select></label><small class="sender"></small></div>
+      <canvas width="1000" height="500" aria-label="Draw a message"></canvas>
+      <div class="inkRow colors"></div>
+      <div class="inkRow"><button class="undo">Undo</button><button class="clear">Clear</button><button class="primary send">Leave note</button></div>
+      <div role="status"></div><div class="inbox"></div>
+    </section></div>`
+  const q = s => host.querySelector(s)
+  const app=q(".inkApp"), preview=q(".inkNote"), canvas=q("canvas"), to=q("select")
+  const ctx=canvas.getContext("2d"), status=q("[role=status]")
+  const strokes=[]
+  let color="#b9ebde", pointer=null, owner="", cleared=false
+  function paint() {
+    ctx.clearRect(0,0,1000,500)
+    ctx.lineWidth=9
+    ctx.lineCap=ctx.lineJoin="round"
+    for (const stroke of strokes) {
+      ctx.strokeStyle=stroke.color
+      ctx.beginPath()
+      const [x,y]=stroke.points[0]
+      ctx.moveTo(x+.01,y)
+      for (const p of stroke.points) ctx.lineTo(...p)
+      ctx.stroke()
+    }
+  }
+  function point(e) {
+    const box=canvas.getBoundingClientRect()
+    strokes.at(-1).points.push([(e.clientX-box.left)*1000/box.width,(e.clientY-box.top)*500/box.height])
+    paint()
+  }
+  canvas.onpointerdown=e=>{
+    if(pointer!==null) return
+    pointer=e.pointerId
+    canvas.setPointerCapture(pointer)
+    strokes.push({color,points:[]})
+    status.textContent=""
+    cleared=false
+    point(e)
+  }
+  canvas.onpointermove=e=>{if(e.pointerId===pointer)point(e)}
+  canvas.onpointerup=e=>{if(e.pointerId===pointer){point(e);pointer=null}}
+  canvas.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null}
+  function clear() { strokes.length=0; pointer=null; cleared=false; paint() }
+  q(".undo").onclick=()=>{ strokes.pop();pointer=null;paint() }
+  q(".clear").onclick=()=>{
+    if(strokes.length && !cleared){cleared=true;status.textContent="Tap Clear again to erase the drawing.";return}
+    clear();status.textContent=""
+  }
+  for(const [name,value] of Object.entries({Mint:color,Gold:"#ffce78",Rose:"#ff8eae",Blue:"#8ecbff",Lilac:"#c8a7ff",White:"#ffffff"})){
+    const btn=document.createElement("button")
+    btn.className="dot"
+    btn.style.background=value
+    btn.setAttribute("aria-label",name)
+    btn.setAttribute("aria-pressed",String(color===value))
+    btn.onclick=()=>{
+      color=value
+      for(const b of q(".colors").children)b.setAttribute("aria-pressed",String(b===btn))
+    }
+    q(".colors").append(btn)
+  }
+  const imageOf=n=>{
+    const img=new Image()
+    img.alt="Drawing from "+n.from
+    img.src=n.png
+    return img
+  }
+  function refresh() {
+    const name=current(), items=name==="Guest"?[]:read(name)
+    launch.hidden=name==="Guest"
+    launch.className="inkLaunch"
+    launch.textContent="Notes"+(items.some(n=>!n.seen)?" •":"")
+    preview.replaceChildren()
+    preview.hidden=!items.length
+    document.body.classList.toggle("hasMirrorNote",!!items.length)
+    if(items.length)preview.append("From "+items[0].from,imageOf(items[0]))
+    const inbox=q(".inbox")
+    inbox.replaceChildren()
+    if(!items.length)inbox.textContent="Notes left for you will appear here."
+    for(const n of items){
+      const card=document.createElement("article"), row=document.createElement("div")
+      row.className="inkRow"
+      const reply=document.createElement("button"), del=document.createElement("button")
+      reply.textContent="Reply"
+      reply.hidden=!members().includes(n.from)
+      reply.onclick=()=>{to.value=n.from;app.scrollTop=0;status.textContent="Replying to "+n.from}
+      del.textContent="Delete"
+      del.onclick=()=>{
+        if(del.textContent==="Delete"){del.textContent="Confirm delete";return}
+        if(save(name,items.filter(i=>i!==n)))refresh()
+        else status.textContent="Could not delete this note."
+      }
+      row.append("From "+n.from,reply,del)
+      const stamp=document.createElement("small")
+      stamp.textContent=new Date(n.time).toLocaleString()
+      card.append(row,imageOf(n),stamp)
+      inbox.append(card)
+    }
+  }
+  function close(){
+    app.hidden=true
+    if(owner!==current() || !root.querySelector(".cover").hidden){clear();owner=""}
+    refresh()
+  }
+  q(".exit").onclick=close
+  launch.onclick=preview.onclick=()=>{
+    if(current()==="Guest")return
+    owner=current()
+    const recipients=members().filter(n=>n!==owner)
+    const previous=to.value
+    to.replaceChildren(...recipients.map(n=>new Option(n,n)))
+    if(recipients.includes(previous))to.value=previous
+    q(".sender").textContent="From "+owner
+    status.textContent=recipients.length?"":"Add another family profile to leave a note."
+    const items=read(owner)
+    if(items.some(n=>!n.seen))save(owner,items.map(n=>({...n,seen:true})))
+    refresh()
+    app.hidden=false
+    app.scrollTop=0
+  }
+  q(".send").onclick=()=>{
+    if(owner!==current()||!to.value||owner===to.value||!members().includes(to.value))return
+    if(!strokes.length){status.textContent="Draw a note first.";return}
+    const note={from:owner,time:Date.now(),png:canvas.toDataURL("image/png"),seen:false}
+    if(!save(to.value,[note,...read(to.value)])){
+      status.textContent="Storage full. Delete old notes and try again."
+      return
+    }
+    clear()
+    status.textContent="Left on "+to.value+"’s dashboard."
+  }
+  return {close,removeInbox:name=>{try{localStorage.removeItem(key(name));return true}catch{return false}}}
+}
+

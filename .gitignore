@@ -1,0 +1,17 @@
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.pem
+*.log
+.env*
+*.avd/
+*.img
+*.qcow2
+*.png
+*.jpg
+*.zip
+node_modules/
+config.js
+user/
+avd/
