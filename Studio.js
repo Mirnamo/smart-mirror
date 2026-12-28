@@ -261,7 +261,7 @@ window.mirrorStudio = function(root,settings,current) {
     v.layouts=draft;v.photoData=v.wall==="Photo"?photo:""
     return true
   }
-  const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music","Assistant"]
+  const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music"]
   const launcher=button(nav,"Apps",()=>open())
   nav.insertBefore(launcher,nav.lastChild)
   const read=()=>{try{return JSON.parse(localStorage.getItem(key(current())))||{}}catch{return {}}}
@@ -354,7 +354,7 @@ window.mirrorStudio = function(root,settings,current) {
     make("small",tools,current()+"   ·   "+period())
     if(!name){
       const tiles=make("div",tools,undefined,"stTiles")
-      for(const title of appNames) if(title!=="Assistant"||p.assistant!=="Off")button(tiles,title,()=>open(title))
+      for(const title of appNames) button(tiles,title,()=>open(title))
       say("Saved locally on this mirror. Anyone who selects your profile can view your entries.")
       return
     }
