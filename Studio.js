@@ -144,6 +144,16 @@ window.mirrorStudio = function(root,settings,current) {
   const skin=make("style",root)
   make("style",root,`
     #mirrorWelcome .pageTabs {position:absolute;top:38px;left:5%;width:90%;display:flex;justify-content:center;gap:5px}
+    body:not(.withAmbience) .module.MMM-Ambience {display:none!important}
+    .region.fullscreen.above .module.MMM-Ambience {position:fixed;inset:0;pointer-events:none;z-index:1050}
+    body.withAmbience #mirrorWelcome :is(.stBoard,.cover) {background:transparent}
+    body.withAmbience #mirrorWelcome :is(.stBoard,.cover):before {opacity:.62}
+    body.customBoard :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed),
+    body.atWelcome :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed) {display:none!important}
+    #mirrorWelcome .jarvisSwitch {position:absolute;top:5px;left:5%;font-size:14px;padding:0 12px;min-height:40px}
+    #mirrorWelcome .jarvisSwitch[aria-pressed=true]{color:#081b15;background:#a5ebda}
+    #mirrorWelcome .jarvisInfo{position:absolute;z-index:8;top:95px;left:10%;width:80%;box-sizing:border-box;background:#102a2a;color:white;border:1px solid #7ab6ab;border-radius:14px;font-size:18px;padding:14px;pointer-events:none}
+    #mirrorWelcome .newsWidget,.module.MMM-anotherNewsFeed{touch-action:pan-y}
     #mirrorWelcome .pageTabs button {min-height:44px;flex:1;max-width:135px;padding:0 2px;font-size:clamp(13px,2.6vw,17px);background:#091315}
     #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
     #mirrorWelcome .stBoard .stGrid {top:100px}
@@ -388,7 +398,7 @@ window.mirrorStudio = function(root,settings,current) {
       case "Clock":return now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:!p.fullDay})+"\n"+now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})
       case "Weather":return root.dataset.forecast||"View forecast"
       case "Compliment":return document.querySelector(".module.compliments .module-content")?.innerText.trim()||"Welcome, "+current()
-      case "News":return document.querySelector(".module.newsfeed .module-content")?.innerText.trim()||"Waiting for headlines"
+      case "News":return document.querySelector(".MMM-anotherNewsFeed .newsfeed-title")?.textContent.trim()||"Waiting for headlines"
       case "Fitness":return list(name).filter(x=>x.when===date()).reduce((a,x)=>a+x.minutes,0)+" min today"
       case "Skincare":return list(routine()).find(x=>x.done!==date())?.title||(list(routine()).length?"Routine complete":"Plan your routine")
       case "Calendar":return meetings.length?meetingText(meetings[0]):short(upcoming(name)[0])||"No upcoming events"
@@ -406,6 +416,7 @@ window.mirrorStudio = function(root,settings,current) {
     order.forEach((name,i)=>{
       if(visible[name]&&!p[visible[name]])return
       const b=button(deck,"",()=>name==="Weather"?root.dispatchEvent(new Event("mirror-weather")):open(name))
+      if(name==="News")b.classList.add("newsWidget")
       if(name==="Weather"&&!p.pages)b.disabled=true
       b.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
       b.classList.toggle("rightColumn",i%2===1)
@@ -425,6 +436,7 @@ window.mirrorStudio = function(root,settings,current) {
     refreshCalendar()
     launcher.hidden=current()==="Guest"
     board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
+    document.body.classList.toggle("customBoard",!board.hidden)
     strip.hidden=true
     root.style.setProperty("--dock-edge",board.hidden?"clamp(54px,10vh,110px)":"max(2vh,env(safe-area-inset-bottom))")
     board.dataset.theme=p.theme

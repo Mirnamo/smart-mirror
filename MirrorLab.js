@@ -17,6 +17,10 @@ Module.register("MirrorLab", {
     this.sequence = 0
   },
   notificationReceived(event, payload) {
+    if(event==="ARTICLE_NEXT"||event==="ARTICLE_PREVIOUS")this.refreshHeadline?.()
+    if(event==="GESTURE")this.movePage?.(payload.gesture)
+    if(event==="JARVIS_STATUS")this.voiceStatus?.(payload)
+    if(event==="JARVIS_COMMAND")this.voiceCommand?.(payload)
     if(event==="NEW_PAGE")this.pageChanged?.(payload)
     if(event==="MIRROR_FORECAST"){this.forecast=payload;this.paintForecast?.()}
     if(event==="MIRROR_WEATHER_ERROR"&&!this.forecast)this.paintForecast?.(true)
@@ -283,15 +287,16 @@ Module.register("MirrorLab", {
     const options = {
       fullDay:"24-hour clock", date:"Welcome date", art:"Sun and moon",
       clock:"Clock", calendar:"Calendar",
-      compliments:"Compliments", newsfeed:"News headlines", preview:"Show drawings on dashboard",
+      compliments:"Compliments", preview:"Show drawings on dashboard",
       photo:"Photo test button"
     }
     const modules={
       pages:"Page navigation", borders:"Seasonal borders", weather:"OneCall weather",
-      subway:"MTA subway alerts", bus:"MTA bus alerts"
+      subway:"MTA subway alerts", bus:"MTA bus alerts",ambience:"Seasonal ambience",
+      gestures:"Swipe gestures",jarvis:"Jarvis voice controls",newsfeed:"News headlines"
     }
     const defaults = {greeting:"",accent:"#f4d798",fullDay:false,date:true,art:true,
-      pages:true,borders:true,subway:true,bus:true,
+      pages:true,borders:true,subway:true,bus:true,ambience:true,gestures:true,jarvis:true,
       clock:true,calendar:true,weather:true,compliments:true,newsfeed:true,preview:true,photo:true}
     let prefs
     const settings = document.createElement("div")
@@ -356,6 +361,7 @@ Module.register("MirrorLab", {
     el("nav").insertBefore(gear,logout)
     this.disposeStudio?.()
     const studio=window.mirrorStudio(root,settings,()=>this.active)
+    this.refreshHeadline=()=>setTimeout(()=>studio.tick(),400)
     const tabs=document.createElement("div")
     tabs.className="pageTabs"
     const summary=document.createElement("button")
@@ -397,12 +403,87 @@ Module.register("MirrorLab", {
       Array.from(tabs.children).forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)))
     }
     this.pageChanged(0)
+    const voiceButton=document.createElement("button")
+    voiceButton.className="jarvisSwitch"
+    voiceButton.textContent="Jarvis"
+    const voiceInfo=document.createElement("div")
+    voiceInfo.className="jarvisInfo"
+    voiceInfo.setAttribute("role","status")
+    voiceInfo.hidden=true
+    cover.before(voiceButton,voiceInfo)
+    let voiceActive=false,noticeTimer,swipe
+    const voice=action=>this.sendNotification("JARVIS_ACTION",action)
+    const eligible=()=>cover.hidden&&this.active!=="Guest"&&settings.hidden&&el(".stTools").hidden&&lab.hidden&&!document.hidden
+    this.voiceStatus=({text,active})=>{
+      voiceActive=active
+      voiceButton.textContent=active?"Stop mic":"Jarvis"
+      voiceButton.setAttribute("aria-pressed",String(active))
+      clearTimeout(noticeTimer)
+      voiceInfo.hidden=!text
+      voiceInfo.textContent=text
+      noticeTimer=setTimeout(()=>voiceInfo.hidden=true,5000)
+    }
+    voiceButton.onclick=()=>{
+      if(voiceActive){voice("stop");return}
+      if(eligible()&&prefs.jarvis&&confirm("Start local microphone listening? Say “Jarvis, weather”, “Jarvis, news” or “Jarvis, time”. Tap Stop mic to finish. “Jarvis, ask” requires separate GPT setup and confirmation."))voice("listen")
+    }
+    const check=document.createElement("button")
+    check.textContent="Check voice model"
+    check.style.cssText="font-size:15px;margin:10px 0;min-height:40px"
+    check.onclick=()=>{if(!voiceActive)voice("check")}
+    moduleFields.after(check)
+    this.voiceCommand=command=>{
+      if(!eligible()||!prefs.jarvis||!voiceActive)return
+      const reply=text=>voice({reply:text})
+      const page=({home:0,weather:1,forecast:1,subway:2,bus:3})[command]
+      if(Number.isInteger(page)){
+        if(!allowed(page))return reply("This page is turned off in Settings.")
+        go(page)
+        return reply(page===1?root.dataset.forecast||"Loading forecast":["Home","","Subway alerts","Bus alerts"][page])
+      }
+      if(command==="time"||command==="what time is it")return reply(new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))
+      if(["news","next headline","previous headline"].includes(command)&&prefs.newsfeed){
+        go(0)
+        if(command!=="news")this.sendNotification(command.startsWith("next")?"ARTICLE_NEXT":"ARTICLE_PREVIOUS")
+        setTimeout(()=>{if(eligible()&&voiceActive)reply(document.querySelector(".MMM-anotherNewsFeed .newsfeed-title")?.textContent.trim()||"Waiting for headlines.")},500)
+        return
+      }
+      reply("Try weather, time, news, home, bus or subway.")
+    }
+    this.movePage=dir=>{
+      if(!prefs.gestures||!eligible())return
+      const pages=[0,1,2,3].filter(allowed)
+      const here=pages.indexOf(Number(document.body.dataset.mirrorPage))
+      if(pages.length>1)go(pages[(here+(dir==="LEFT"?1:-1)+pages.length)%pages.length])
+    }
+    const begin=e=>{
+      swipe=null
+      if(!eligible()||!prefs.gestures||e.touches.length!==1||e.target.closest("input,select,textarea,canvas,.inkApp,.musicDock,.pageTabs,.picker,.jarvisSwitch"))return
+      const t=e.touches[0]
+      swipe={x:t.clientX,y:t.clientY,news:!!e.target.closest(".MMM-anotherNewsFeed,.newsWidget")}
+    }
+    const finish=e=>{
+      const s=swipe;swipe=null
+      if(!s||!eligible()||e.touches.length)return
+      const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y
+      if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.8)
+        this.sendNotification("MIRROR_SWIPE",{direction:dx<0?"LEFT":"RIGHT",news:s.news})
+    }
+    document.addEventListener("touchstart",begin,{passive:true})
+    document.addEventListener("touchend",finish,{passive:true})
     const resetPage=()=>{
+      document.body.classList.toggle("atWelcome",!cover.hidden)
+      if(!cover.hidden&&voiceActive)voice("stop")
       if(!cover.hidden&&document.body.dataset.mirrorPage!=="0")go(0)
     }
     const pageWatch=new MutationObserver(resetPage)
     pageWatch.observe(cover,{attributes:true,attributeFilter:["hidden"]})
-    this.disposeStudio=()=>{pageWatch.disconnect();studio.dispose()}
+    resetPage()
+    this.disposeStudio=()=>{
+      pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
+      document.removeEventListener("touchstart",begin);document.removeEventListener("touchend",finish)
+      if(voiceActive)voice("stop")
+    }
     const applyPreferences = () => {
       prefs={...defaults}
       try { Object.assign(prefs,JSON.parse(localStorage.getItem(prefKey(this.active)))) } catch {}
@@ -416,13 +497,16 @@ Module.register("MirrorLab", {
       root.classList.toggle("noPreview",!prefs.preview)
       document.body.classList.toggle("hideInk",!prefs.preview)
       document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
+      document.body.classList.toggle("withAmbience",!!prefs.ambience)
+      voiceButton.hidden=!prefs.jarvis||this.active==="Guest"
+      if(voiceActive)voice("stop")
       Array.from(tabs.children).forEach((b,i)=>b.hidden=!allowed(i))
       tabs.hidden=![1,2,3].some(allowed)
       root.classList.toggle("homeOnly",tabs.hidden)
       document.body.classList.toggle("mirrorHomeOnly",tabs.hidden)
       if(!allowed(Number(document.body.dataset.mirrorPage)))go(0)
       style.textContent=["clock","calendar","weather","compliments","newsfeed"].filter(id=>!prefs[id])
-        .map(id=>".module."+id+"{display:none!important}").join("\n")
+        .map(id=>".module."+(id==="newsfeed"?"MMM-anotherNewsFeed":id)+"{display:none!important}").join("\n")
       MM.getModules().withClass("clock").enumerate(m=>{
         m.config.timeFormat=prefs.fullDay?24:12
         m.config.showPeriod=true
@@ -441,6 +525,7 @@ Module.register("MirrorLab", {
       field("[role=alert]").textContent=""
     }
     gear.onclick=()=>{
+      if(voiceActive)voice("stop")
       lab.hidden=true
       field("h1").textContent=this.active
       fill(prefs)
