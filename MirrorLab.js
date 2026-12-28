@@ -424,6 +424,8 @@ Module.register("MirrorLab", {
     const showMenu=open=>{menu.hidden=!open;more.setAttribute("aria-expanded",String(open))}
     showMenu(false)
     more.onclick=()=>showMenu(menu.hidden)
+    const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)")
+    MM.getModules().withClass("MMM-pages").enumerate(m=>{m.config.animationTime=reduceMotion.matches?0:60})
     const go=this.choosePage=i=>{
       showMenu(false)
       if(!el(".inkApp").hidden)notes.close()
@@ -509,7 +511,7 @@ Module.register("MirrorLab", {
         else go(cmd.page)
       }catch{}finally{remoteBusy=false}
     }
-    const remoteTimer=setInterval(checkRemote,1800)
+    const remoteTimer=setInterval(checkRemote,350)
     async function pair(i){
       disconnect()
       if(![7,8,10,11].includes(i)||!cover.hidden)return
@@ -580,14 +582,15 @@ Module.register("MirrorLab", {
       manageList.href="https://calendar.google.com"
       manageList.textContent="Open Google Calendar ↗"
       pair(i)
-      if(previous!==undefined&&previous!==i&&cover.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-        const offset=i>previous?16:-16
+      if(previous!==undefined&&previous!==i&&cover.hidden&&!reduceMotion.matches){
+        const offset=i>previous?7:-7
         document.querySelectorAll(".region.top.center,#mirrorWelcome :is(.stBoard,.hourStrip,.phoneCard,.manageList,.musicDock,.cityWeather)").forEach(node=>{
           if(!node.getClientRects().length)return
-          node.animate([{opacity:0,translate:offset+"px 0"},{opacity:1,translate:"0 0"}],{duration:320,easing:"cubic-bezier(.22,.75,.25,1)"})
+          node.getAnimations().filter(a=>a.id==="mirror-page-in").forEach(a=>a.cancel())
+          node.animate([{opacity:.35,translate:offset+"px 0"},{opacity:1,translate:"0 0"}],{id:"mirror-page-in",duration:140,easing:"cubic-bezier(.22,.75,.25,1)"})
         })
       }
-      if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),350)
+      if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),120)
     }
     this.pageChanged(0)
     const voiceButton=document.createElement("button")

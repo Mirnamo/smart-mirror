@@ -241,6 +241,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
     #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
     #mirrorWelcome .glassRail {position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.15vw,12px);width:min(96%,660px);padding:7px;box-sizing:border-box;border-radius:26px;background:linear-gradient(125deg,#fff1,#8295b00d);border:1px solid #ffffff24;box-shadow:inset 0 1px #ffffff18,0 6px 20px #0004;backdrop-filter:blur(16px)}
     #mirrorWelcome .glassRail .pageTabs {display:contents}
+    #mirrorWelcome .glassRail,#mirrorWelcome .suiteMenu,#mirrorWelcome .glassKey {touch-action:manipulation}
     #mirrorWelcome .suiteMenu .glassKey,#mirrorWelcome .glassRail button.glassKey,#mirrorWelcome button.motionKey {position:static;display:grid;place-items:center;min-width:0;min-height:46px;height:clamp(46px,7vw,58px);flex:1;max-width:86px;padding:0;border-radius:18px;color:#e6edf6;border:1px solid #ffffff36;background:linear-gradient(150deg,#ffffff24,#ffffff08 60%,#ffffff12);box-shadow:inset 0 1px 1px #ffffff33,0 3px 6px #0004;transition:background-color .22s,color .22s,scale .18s}
     #mirrorWelcome > button.motionKey {position:absolute;left:50%;top:6px;transform:translateX(-50%);width:52px}
     #mirrorWelcome .glassKey svg {width:clamp(21px,3.6vw,29px);height:auto;margin:0;pointer-events:none;filter:drop-shadow(0 1px 2px #0004)}
@@ -250,8 +251,8 @@ window.mirrorStudio = function(root,settings,current,glass) {
     #mirrorWelcome .suiteMenu .glassKey:focus-visible {outline:2px solid white;outline-offset:2px}
     #mirrorWelcome .suiteMenu .glassKey:active,#mirrorWelcome .glassRail button.glassKey:active {scale:.93}
     #mirrorWelcome .glassRail button:focus-visible {outline:2px solid white;outline-offset:2px}
-    @media(prefers-reduced-motion:no-preference){#mirrorWelcome .suiteMenu:not([hidden]){animation:mirrorMenuIn .2s ease-out}}
-    @keyframes mirrorMenuIn {from{opacity:0;translate:0 -7px}to{opacity:1;translate:0 0}}
+    @media(prefers-reduced-motion:no-preference){#mirrorWelcome .suiteMenu:not([hidden]){animation:mirrorMenuIn .11s ease-out}}
+    @keyframes mirrorMenuIn {from{opacity:0;translate:0 -4px}to{opacity:1;translate:0 0}}
     #mirrorWelcome .stBoard .stGrid {top:100px}
     #mirrorWelcome.homeOnly .stBoard .stGrid {top:max(42px,6%)}
     body.hideSeasonalBorders .module.MMM-SeasonalBorders {display:none!important}
