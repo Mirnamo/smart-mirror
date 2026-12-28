@@ -13,9 +13,14 @@ if(!(Get-NetTCPConnection -LocalPort 5587 -State Listen -ErrorAction SilentlyCon
  Write-Host 'Starting MusicPlay. The first boot may take several minutes.'
  Start-Process "$d\emulator\emulator.exe" -ArgumentList '-avd MusicPlay -port 5586 -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -cores 4 -camera-back none -camera-front none' -RedirectStandardOutput "$d/musicboot.log" -RedirectStandardError "$d/musicerr.log"
 }
+function Test-AndroidReady {
+ # Windows PowerShell 5 treats adb's temporary offline stderr as a terminating error.
+ $ErrorActionPreference='Continue'
+ return (Invoke-MirrorDevice shell getprop sys.boot_completed 2>$null) -eq '1'
+}
 for($i=0;$i -lt 90;$i++){
  & $adb -P 5041 connect 127.0.0.1:5587 | Out-Null
- if((Invoke-MirrorDevice shell getprop sys.boot_completed 2>$null) -eq '1'){break}
+ if(Test-AndroidReady){break}
  Start-Sleep 3
 }
 if($i -eq 90){throw "Android did not start. Check $d\musicerr.log"}
