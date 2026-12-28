@@ -132,6 +132,13 @@ window.mirrorStudio = function(root,settings,current) {
   root.insertBefore(board,nav)
   root.insertBefore(strip,nav)
   const deck=make("div",board,undefined,"stGrid")
+  const dock=make("div",root,undefined,"musicDock")
+  nav.before(dock)
+  dock.append(strip,nav)
+  const dockSize=new ResizeObserver(()=>{
+    root.style.setProperty("--dock-height",dock.offsetHeight+"px")
+  })
+  dockSize.observe(dock)
   const tools=make("div",root,undefined,"stTools")
   tools.hidden=true
   const skin=make("style",root)
@@ -142,7 +149,7 @@ window.mirrorStudio = function(root,settings,current) {
     @keyframes mirrorAurora {0%{background-position:0% 20%}100%{background-position:100% 80%}}
     #mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before {background-size:240% 220%;animation:mirrorAurora 12s ease-in-out infinite alternate}
     @media(prefers-reduced-motion:reduce){#mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before{animation:none}}
-    #mirrorWelcome .stGrid {position:absolute;inset:7% 5% 19%;display:grid;grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:1.5vh 4vw}
+    #mirrorWelcome .stGrid {position:absolute;inset:6% 5% calc(var(--dock-height,160px) + var(--dock-edge) + 2vh);display:grid;grid-template:repeat(4,minmax(106px,1fr))/repeat(2,minmax(0,1fr));gap:1.5vh 4vw;overflow:auto;pointer-events:auto;scrollbar-width:thin}
     #mirrorWelcome .stGrid button {border:none;border-radius:0;text-align:left;border-top:1px solid #ffffff38;background:transparent;padding:1vh 0;overflow:hidden;color:inherit;font:var(--sz)/1.28 var(--face);white-space:pre-line;overflow-wrap:anywhere;min-height:0}
     #mirrorWelcome .stGrid button:nth-child(even){text-align:right}
     #mirrorWelcome .stGrid span {display:block;color:var(--tone);text-transform:uppercase;font:500 14px sans-serif;letter-spacing:2px;margin-bottom:8px}
@@ -173,19 +180,28 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .preferences input[type=range]{width:52%;padding:0}
     #mirrorWelcome .preferences select {max-width:59%}
     #mirrorWelcome .prefActions {z-index:1}
-    #mirrorWelcome nav {bottom:10vh}
-    #mirrorWelcome .nowPlaying {position:absolute;left:50%;transform:translateX(-50%);bottom:17vh;width:min(89vw,790px);display:flex;align-items:center;gap:6px;padding:10px 15px;border:1px solid #325451;border-radius:22px;background:#081515;pointer-events:auto}
-    #mirrorWelcome .nowPlaying button {padding:0;width:60px;min-height:60px;border:0;background:transparent;font-size:24px;touch-action:manipulation}
+    #mirrorWelcome .musicDock {position:absolute;inset:auto 5% var(--dock-edge);display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.5vh,18px)}
+    #mirrorWelcome .musicDock nav {position:static;width:100%;align-items:center;gap:clamp(4px,1vw,10px)}
+    #mirrorWelcome .nowPlaying {box-sizing:border-box;width:min(100%,850px);display:flex;align-items:center;justify-content:center;gap:clamp(3px,.7vw,9px);padding:10px 12px;border:1px solid var(--player-border);border-radius:20px;background:var(--player-base);pointer-events:auto}
+    #mirrorWelcome .nowPlaying button {padding:0;width:clamp(44px,7.4vw,60px);min-height:0;height:clamp(44px,7.4vw,60px);flex:none;border:0;background:transparent;color:#f4f7fa;font-size:22px;touch-action:manipulation}
     #mirrorWelcome .nowPlaying button:active {background:#35605b}
     #mirrorWelcome .musicVolume {display:flex;align-items:center;justify-content:center;gap:5px}
     #mirrorWelcome .musicVolume button {flex:none;width:48px;padding:0;font-size:25px}
     #mirrorWelcome .musicVolume button:disabled {opacity:.45}
     #mirrorWelcome .musicVolume span {min-width:46px;text-align:center;font-size:16px}
-    @media(max-width:580px){#mirrorWelcome .nowPlaying {flex-wrap:wrap} #mirrorWelcome .nowPlaying>button:first-child {flex-basis:100%}}
-    #mirrorWelcome .nowPlaying button:first-child {flex:1;min-width:0;text-align:left}
-    #mirrorWelcome .nowPlaying button:nth-child(3) {background:#b9ebde;color:#07201e}
+    #mirrorWelcome .nowPlaying .musicVolume {gap:2px;margin-left:4px;border-left:1px solid #ffffff26}
+    #mirrorWelcome .nowPlaying .musicVolume button {width:44px}
+    #mirrorWelcome .nowPlaying>button:first-child {flex:1;min-width:0;text-align:left;height:68px;overflow:hidden}
+    #mirrorWelcome .nowPlaying>button:nth-child(3) {background:var(--player-accent);color:#10151c}
+    @media(max-width:620px){
+      #mirrorWelcome .nowPlaying {flex-wrap:wrap;padding:8px;column-gap:1px}
+      #mirrorWelcome .nowPlaying>button:first-child {flex-basis:100%}
+      #mirrorWelcome .nowPlaying .musicVolume {margin-left:0;gap:0}
+      #mirrorWelcome .nowPlaying .musicVolume span {min-width:39px;font-size:14px}
+      #mirrorWelcome .musicDock nav button {padding:0 8px;font-size:14px;min-height:44px}
+    }
     #mirrorWelcome .nowPlaying button>* {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    #mirrorWelcome .nowPlaying small {font:12px sans-serif;letter-spacing:1.5px;color:#98dbcc}
+    #mirrorWelcome .nowPlaying small {font:11px sans-serif;letter-spacing:1px;color:var(--player-accent)}
     #mirrorWelcome .nowPlaying strong {font:500 22px sans-serif;color:white;margin:4px 0}
     #mirrorWelcome .nowPlaying span {font:16px sans-serif;color:#c0d0cf}
     #mirrorWelcome nav button {font-size:16px;padding:0 11px}
@@ -270,9 +286,10 @@ window.mirrorStudio = function(root,settings,current) {
     catch {alert("Storage full. Free space before saving.");return false}
   }
   const list=n=>data[n]||[]
-  const nextMeeting=button(root,"",()=>open("Calendar"))
+  const nextMeeting=button(dock,"",()=>open("Calendar"))
+  dock.prepend(nextMeeting)
   nextMeeting.hidden=true
-  nextMeeting.style.cssText="position:absolute;bottom:26vh;left:10%;width:80%;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#081515;color:#b9ebde"
+  nextMeeting.style.cssText="width:min(100%,850px);pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#081515;color:#b9ebde"
   let meetings=[],calendarVersion=0,calendarPanel=null
   const meetingText=m=>new Date(m.start).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})+" · "+(data.showTitles&&m.title||"Busy")
   async function calendarRead(path){
@@ -366,10 +383,16 @@ window.mirrorStudio = function(root,settings,current) {
     launcher.hidden=current()==="Guest"
     board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
     strip.hidden=true
-    strip.style.bottom=p.layouts?"9vh":"17vh"
-    deck.style.bottom="21vh"
+    root.style.setProperty("--dock-edge",board.hidden?"clamp(54px,10vh,110px)":"max(2vh,env(safe-area-inset-bottom))")
     board.dataset.theme=p.theme
     const [tone,base,family]=themes[p.theme]||themes.Elegant
+    dock.style.setProperty("--player-accent",p.layouts?tone:"#b9ebde")
+    const [surface,edge]={
+      Minimalist:["#0e1317","#374249"],Elegant:["#0e2424","#696040"],
+      Colorful:["#31182d","#935677"],Futuristic:["#082132","#297a81"]
+    }[p.theme]||["#081515","#325451"]
+    dock.style.setProperty("--player-base",surface)
+    dock.style.setProperty("--player-border",edge)
     const vars={"--tone":p.accent||tone,"--text":p.color,"--sz":p.size+"px","--face":p.font==="Theme default"?family:p.font,
       "--wall":p.wall==="Black"?"#000":p.wall==="Photo"&&p.photoData?"linear-gradient(#0008,#000b),url("+p.photoData+")":"radial-gradient(ellipse at 20% 5%,"+base+",transparent 62%),linear-gradient(145deg,#010306 53%,"+base+")"}
     for(const [k,v] of Object.entries(vars))root.style.setProperty(k,v)
@@ -381,7 +404,6 @@ window.mirrorStudio = function(root,settings,current) {
       #mirrorWelcome .cover .date {color:var(--tone)}
       #mirrorWelcome .stGrid button {text-shadow:0 1px 5px black}
       #mirrorWelcome .inkNote {top:50%;left:50%;transform:translate(-50%,-50%)}
-      #mirrorWelcome nav {bottom:2vh}
       #mirrorWelcome .stBoard {--theme-tone:${tone}}
       `:""
     tick()
@@ -608,6 +630,7 @@ window.mirrorStudio = function(root,settings,current) {
     if(part)part.onchange=draw
     draw()
   }
-  return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;watcher.disconnect();clearInterval(playerTimer);clearInterval(calendarTimer);close()},remove:n=>localStorage.removeItem(key(n))}
+  return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;dockSize.disconnect();watcher.disconnect();clearInterval(playerTimer);clearInterval(calendarTimer);close()},remove:n=>localStorage.removeItem(key(n))}
 }
+
 
