@@ -147,6 +147,10 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .pageTabs button {min-height:44px;flex:1;max-width:135px;padding:0 2px;font-size:clamp(13px,2.6vw,17px);background:#091315}
     #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
     #mirrorWelcome .stBoard .stGrid {top:100px}
+    #mirrorWelcome.homeOnly .stBoard .stGrid {top:max(42px,6%)}
+    body.hideSeasonalBorders .module.MMM-SeasonalBorders {display:none!important}
+    body.mirrorHomeOnly[data-mirror-page="0"] .region.top.left {margin-top:0}
+    #mirrorWelcome.homeOnly .cityWeather {top:60px}
     #mirrorWelcome .cityWeather {position:absolute;right:5%;top:112px;width:39%;font-size:18px;padding:14px;border-radius:20px}
     #mirrorWelcome .stBoard:not([hidden])~.cityWeather, #mirrorWelcome .hourStrip {display:none}
     body[data-mirror-page]:not([data-mirror-page="0"]) #mirrorWelcome :is(.musicDock,.stBoard,.cityWeather,.inkNote) {display:none!important}
@@ -188,7 +192,7 @@ window.mirrorStudio = function(root,settings,current) {
     @media(prefers-reduced-motion:reduce){#mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before{animation:none}}
     #mirrorWelcome .stGrid {position:absolute;inset:6% 5% calc(var(--dock-height,160px) + var(--dock-edge) + 2vh);display:grid;grid-template:repeat(4,minmax(106px,1fr))/repeat(2,minmax(0,1fr));gap:1.5vh 4vw;overflow:auto;pointer-events:auto;scrollbar-width:thin}
     #mirrorWelcome .stGrid button {border:none;border-radius:0;text-align:left;border-top:1px solid #ffffff38;background:transparent;padding:1vh 0;overflow:hidden;color:inherit;font:var(--sz)/1.28 var(--face);white-space:pre-line;overflow-wrap:anywhere;min-height:0}
-    #mirrorWelcome .stGrid button:nth-child(even){text-align:right}
+    #mirrorWelcome .stGrid button.rightColumn{text-align:right}
     #mirrorWelcome .stGrid span {display:block;color:var(--tone);text-transform:uppercase;font:500 14px sans-serif;letter-spacing:2px;margin-bottom:8px}
     #mirrorWelcome .stGrid b {font-weight:400;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
     #mirrorWelcome .stGrid em {display:block;font:300 min(6.2vw,calc(var(--sz) * 2.3)) var(--face);letter-spacing:-1px}
@@ -402,7 +406,9 @@ window.mirrorStudio = function(root,settings,current) {
     order.forEach((name,i)=>{
       if(visible[name]&&!p[visible[name]])return
       const b=button(deck,"",()=>name==="Weather"?root.dispatchEvent(new Event("mirror-weather")):open(name))
+      if(name==="Weather"&&!p.pages)b.disabled=true
       b.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
+      b.classList.toggle("rightColumn",i%2===1)
       make("span",b,name)
       const value=content(name)
       if(name==="Clock"||name==="Weather"&&value.length<12){

@@ -282,11 +282,16 @@ Module.register("MirrorLab", {
     const prefKey = name => "MirrorLab.preferences.v1." + name
     const options = {
       fullDay:"24-hour clock", date:"Welcome date", art:"Sun and moon",
-      clock:"Clock", calendar:"Calendar", weather:"Weather and forecast",
+      clock:"Clock", calendar:"Calendar",
       compliments:"Compliments", newsfeed:"News headlines", preview:"Show drawings on dashboard",
       photo:"Photo test button"
     }
+    const modules={
+      pages:"Page navigation", borders:"Seasonal borders", weather:"OneCall weather",
+      subway:"MTA subway alerts", bus:"MTA bus alerts"
+    }
     const defaults = {greeting:"",accent:"#f4d798",fullDay:false,date:true,art:true,
+      pages:true,borders:true,subway:true,bus:true,
       clock:true,calendar:true,weather:true,compliments:true,newsfeed:true,preview:true,photo:true}
     let prefs
     const settings = document.createElement("div")
@@ -298,6 +303,15 @@ Module.register("MirrorLab", {
       #mirrorWelcome .preferences h1 {font-size:34px;margin-bottom:16px;overflow-wrap:anywhere}
       #mirrorWelcome .preferences label {display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:49px;border-bottom:1px solid #233739;font-size:18px}
       #mirrorWelcome .preferences input[type=checkbox] {width:23px;height:23px;accent-color:#b9ebde}
+      #mirrorWelcome .moduleChoices {margin:16px 0 26px;background:#0b191c;border:1px solid #294645;border-radius:18px;padding:14px 20px}
+      #mirrorWelcome .moduleChoices h2 {margin:0;font:600 21px sans-serif;color:#b9ebde;text-transform:none;letter-spacing:0}
+      #mirrorWelcome .moduleChoices p {font:15px/1.4 sans-serif;color:#b4ccca;margin:8px 0}
+      #mirrorWelcome .moduleChoices label {cursor:pointer}
+      #mirrorWelcome .moduleChoices label:last-child {border:0}
+      #mirrorWelcome .moduleChoices input[type=checkbox] {appearance:none;flex:none;width:46px;height:26px;background:#415051;border-radius:20px;padding:3px;margin:0;cursor:pointer}
+      #mirrorWelcome .moduleChoices input:checked {background:#a5ebda}
+      #mirrorWelcome .moduleChoices input:before {content:"";display:block;width:20px;height:20px;border-radius:50%;background:white}
+      #mirrorWelcome .moduleChoices input:checked:before {transform:translateX(20px);background:#092320}
       #mirrorWelcome .preferences input[type=text] {width:100%;box-sizing:border-box;font-size:18px;margin:6px 0}
       #mirrorWelcome .preferences select {font:18px sans-serif;background:#142929;color:white;padding:6px;border-radius:8px}
       #mirrorWelcome .prefActions {position:fixed;bottom:0;left:0;right:0;background:#040c0e;display:flex;justify-content:center;gap:8px;padding:12px 0}
@@ -308,6 +322,8 @@ Module.register("MirrorLab", {
       body.hasMirrorNote.hideInk .module.compliments {visibility:visible}
     </style>
     <div class="sheet"><div class="date">Profile settings</div><h1></h1>
+    <section class="moduleChoices"><h2>Dashboard modules</h2>
+    <p>Choose what appears on this profile. Tap Save to apply.</p></section>
     <label for="mirrorGreeting">Greeting before your name</label>
     <input id="mirrorGreeting" type="text" maxlength="32" placeholder="Automatic by time of day">
     <label>Accent color<select><option value="#f4d798">Gold</option><option value="#b9ebde">Mint</option><option value="#ffc1d8">Rose</option><option value="#c8b9ff">Lavender</option><option value="#a9d7ff">Sky</option></select></label>
@@ -315,6 +331,18 @@ Module.register("MirrorLab", {
     <div class="prefActions"><button class="resetPrefs">Defaults</button><button class="cancelPrefs">Cancel</button><button class="savePrefs">Save</button></div>`
     root.append(settings)
     const field = s => settings.querySelector(s)
+    const moduleFields=field(".moduleChoices")
+    for(const [id,title] of Object.entries(modules)){
+      const label=document.createElement("label")
+      label.innerHTML=title+'<input type="checkbox" role="switch" name="'+id+'">'
+      moduleFields.append(label)
+    }
+    const updateHint=()=>{
+      moduleFields.querySelector("p").textContent=field('[name="pages"]').checked
+        ?"Choose what appears on this profile. Tap Save to apply."
+        :"Home only. Transit tabs need navigation. Tap Save to apply."
+    }
+    moduleFields.onchange=updateHint
     for (const [id,title] of Object.entries(options)) {
       if(id==="clock") field(".fields").insertAdjacentHTML("beforeend",'<small class="date">Dashboard</small>')
       const label=document.createElement("label")
@@ -335,7 +363,8 @@ Module.register("MirrorLab", {
     summary.textContent="New York City · Weather"
     const hours=document.createElement("div")
     hours.className="hourStrip"
-    const go=i=>this.sendNotification("PAGE_SELECT",i)
+    const allowed=i=>i===0||Boolean(prefs?.pages&&prefs[["","weather","subway","bus"][i]])
+    const go=i=>this.sendNotification("PAGE_SELECT",allowed(i)?i:0)
     summary.onclick=()=>go(1)
     root.addEventListener("mirror-weather",()=>go(1))
     for(const [i,title] of ["Home","Weather","Subway","Bus"].entries()){
@@ -362,6 +391,7 @@ Module.register("MirrorLab", {
     }
     this.paintForecast()
     this.pageChanged=i=>{
+      if(!allowed(i)){go(0);return}
       document.body.dataset.mirrorPage=String(i)
       document.querySelector(".region.top.center")?.scrollTo(0,0)
       Array.from(tabs.children).forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)))
@@ -385,6 +415,12 @@ Module.register("MirrorLab", {
       el("nav button:nth-child(2)").hidden=!prefs.photo
       root.classList.toggle("noPreview",!prefs.preview)
       document.body.classList.toggle("hideInk",!prefs.preview)
+      document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
+      Array.from(tabs.children).forEach((b,i)=>b.hidden=!allowed(i))
+      tabs.hidden=![1,2,3].some(allowed)
+      root.classList.toggle("homeOnly",tabs.hidden)
+      document.body.classList.toggle("mirrorHomeOnly",tabs.hidden)
+      if(!allowed(Number(document.body.dataset.mirrorPage)))go(0)
       style.textContent=["clock","calendar","weather","compliments","newsfeed"].filter(id=>!prefs[id])
         .map(id=>".module."+id+"{display:none!important}").join("\n")
       MM.getModules().withClass("clock").enumerate(m=>{
@@ -394,12 +430,14 @@ Module.register("MirrorLab", {
       })
       studio.apply(prefs)
       summary.hidden=!prefs.weather
+      summary.disabled=!prefs.pages
     }
     const fill = values => {
       studio.fill(values)
       field("#mirrorGreeting").value=values.greeting
       field("select").value=values.accent
-      for(const id of Object.keys(options))field('[name="'+id+'"]').checked=values[id]
+      for(const id of Object.keys({...options,...modules}))field('[name="'+id+'"]').checked=values[id]
+      updateHint()
       field("[role=alert]").textContent=""
     }
     gear.onclick=()=>{
@@ -414,7 +452,7 @@ Module.register("MirrorLab", {
     field(".savePrefs").onclick=()=>{
       const next={greeting:field("#mirrorGreeting").value.trim(),accent:field("select").value}
       if(!studio.collect(next))return
-      for(const id of Object.keys(options))next[id]=field('[name="'+id+'"]').checked
+      for(const id of Object.keys({...options,...modules}))next[id]=field('[name="'+id+'"]').checked
       try { localStorage.setItem(prefKey(this.active),JSON.stringify(next)) }
       catch { field("[role=alert]").textContent="Storage full. Changes were not saved."; return }
       settings.hidden=true

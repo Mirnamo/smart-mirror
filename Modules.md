@@ -21,3 +21,5 @@ The installation uses MagicMirror² 2.38.0 and the following upstream repositori
 5. The MTA modules request citywide alerts every five minutes and display up to 20 per page. For route filters set busRoutes and filterRoutes respectively in the bus and subway configs.
 
 The OneCallWeather renderer uses [Open-Meteo](https://open-meteo.com/) data via a local metric adapter when no OpenWeather key is configured. The adapter supplies hourly readings and a daily forecast. Reapply the integration after replacing the upstream weather files. No subscription or API key is included.
+
+Open Settings > Dashboard modules on Home. Choose the switches for this profile and tap Save. Navigation off hides the tabs and retains individual transit choices. Turning off weather hides both the forecast tab and the widget. Visibility settings do not stop the shared data services.
