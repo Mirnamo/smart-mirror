@@ -124,7 +124,7 @@ window.mirrorStudio = function(root,settings,current) {
       syncPlayer(queued)
     }else if(action!=="status")setTimeout(()=>syncPlayer(),400)
   }
-  const watcher=new MutationObserver(()=>{strip.hidden=true;syncPlayer()})
+  const watcher=new MutationObserver(()=>{strip.hidden=true;syncPlayer();tick()})
   watcher.observe(welcome,{attributes:true,attributeFilter:["hidden"]})
   const playerTimer=setInterval(()=>syncPlayer(),3000)
   const board=document.createElement("div")
@@ -270,6 +270,56 @@ window.mirrorStudio = function(root,settings,current) {
     catch {alert("Storage full. Free space before saving.");return false}
   }
   const list=n=>data[n]||[]
+  const nextMeeting=button(root,"",()=>open("Calendar"))
+  nextMeeting.hidden=true
+  nextMeeting.style.cssText="position:absolute;bottom:26vh;left:10%;width:80%;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#081515;color:#b9ebde"
+  let meetings=[],calendarVersion=0,calendarPanel=null
+  const meetingText=m=>new Date(m.start).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})+" · "+(data.showTitles&&m.title||"Busy")
+  async function calendarRead(path){
+    const r=await fetch("http://127.0.0.1:18765/"+path,{method:"POST",headers:{"X-Mirror":"music"},signal:AbortSignal.timeout(12000)})
+    const result=await r.json()
+    if(result.message)throw Error(result.message)
+    return result.rows
+  }
+  async function refreshCalendar(){
+    const id=++calendarVersion,owner=current(),panel=calendarPanel
+    const valid=()=>!disposed&&id===calendarVersion&&owner===current()
+    if(owner==="Guest"||(!panel&&!list("sources").length))return
+    const paint=t=>{if(panel&&tools.contains(panel)){panel.replaceChildren();make("p",panel,t)}}
+    paint("Checking Android calendars…")
+    try{
+      const calendars=await calendarRead("calendars")
+      if(!valid())return
+      const sourceKey=c=>JSON.stringify([c.id,c.account,c.name])
+      const chosen=calendars.filter(c=>list("sources").includes(sourceKey(c)))
+      const groups=await Promise.all(chosen.map(c=>calendarRead("events-"+c.id)))
+      if(!valid())return
+      meetings=groups.flat().sort((a,b)=>a.start-b.start)
+      tick()
+      if(!panel||!tools.contains(panel))return
+      paint(!calendars.length?"No synced calendars found. Enable calendar sync in Outlook or Google on Android.":"Select calendars for "+owner+". Anyone who selects this profile can view its meetings.")
+      for(const c of calendars){
+        const k=sourceKey(c),active=chosen.includes(c)
+        button(row(panel),(active?"✓ ":"+ ")+c.name+" · "+c.account,()=>{
+          const sources=active?list("sources").filter(x=>x!==k):[...list("sources"),k]
+          if(persist({...data,sources})){meetings=[];tick();refreshCalendar()}
+        })
+      }
+      if(chosen.length){
+        button(row(panel),data.showTitles?"Hide meeting titles":"Show meeting titles",()=>{
+          if(persist({...data,showTitles:!data.showTitles}))refreshCalendar()
+        })
+        make("h3",panel,"Next 7 days")
+        if(!meetings.length)make("p",panel,"No upcoming timed meetings.")
+        for(const m of meetings)make("p",panel,meetingText(m))
+      }
+    }catch(e){
+      if(!valid())return
+      meetings=[];tick()
+      paint(e.message.startsWith("Open Mirror")||e.message.startsWith("Calendar unavailable")?e.message:"Check Mirror Music and its notification access, then refresh.")
+    }
+  }
+  const calendarTimer=setInterval(refreshCalendar,300000)
   const routine=()=>period()+" skincare"
   const stamp=()=>date()+"T"+new Date().toTimeString().slice(0,5)
   const upcoming=n=>list(n).filter(x=>!x.done&&(n!=="Calendar"||x.when.slice(0,10)>=date())).sort((a,b)=>a.when.localeCompare(b.when))
@@ -283,12 +333,15 @@ window.mirrorStudio = function(root,settings,current) {
       case "News":return document.querySelector(".module.newsfeed .module-content")?.innerText.trim()||"Waiting for headlines"
       case "Fitness":return list(name).filter(x=>x.when===date()).reduce((a,x)=>a+x.minutes,0)+" min today"
       case "Skincare":return list(routine()).find(x=>x.done!==date())?.title||(list(routine()).length?"Routine complete":"Plan your routine")
-      case "Calendar":return short(upcoming(name)[0])||"No upcoming events"
+      case "Calendar":return meetings.length?meetingText(meetings[0]):short(upcoming(name)[0])||"No upcoming events"
       case "Reminders":return short(upcoming(name)[0])||"All caught up"
     }
   }
   const visible={Clock:"clock",Calendar:"calendar",Weather:"weather",News:"newsfeed",Compliment:"compliments"}
   function tick(){
+    meetings=meetings.filter(m=>m.end>Date.now())
+    nextMeeting.hidden=!board.hidden||!welcome.hidden||!p.calendar||current()==="Guest"||!meetings.length
+    nextMeeting.textContent=nextMeeting.hidden?"":"Calendar · "+meetingText(meetings[0])
     if(board.hidden||!p.layouts)return
     const order=p.layouts[p.mode==="Automatic"?period():p.mode]
     deck.replaceChildren()
@@ -308,6 +361,8 @@ window.mirrorStudio = function(root,settings,current) {
   function apply(values){
     p={...initial,...values}
     data=read()
+    meetings=[]
+    refreshCalendar()
     launcher.hidden=current()==="Guest"
     board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
     strip.hidden=true
@@ -343,7 +398,7 @@ window.mirrorStudio = function(root,settings,current) {
   }
   const say=text=>make("p",tools,text)
   let poll
-  const close=()=>{clearTimeout(poll);tools.hidden=true;tools.classList.remove("playerView");tools.replaceChildren();window.speechSynthesis?.cancel()}
+  const close=()=>{calendarPanel=null;clearTimeout(poll);tools.hidden=true;tools.classList.remove("playerView");tools.replaceChildren();window.speechSynthesis?.cancel()}
   function open(name){
     close()
     tools.hidden=false;tools.scrollTop=0
@@ -505,7 +560,11 @@ window.mirrorStudio = function(root,settings,current) {
       say("Personal calendar · "+(p.account||current()))
       const urls={Google:"https://calendar.google.com/",Outlook:"https://outlook.live.com/calendar/",iCloud:"https://www.icloud.com/calendar/"}
       if(urls[p.provider])link("Open "+p.provider+" calendar ↗",urls[p.provider])
-      make("small",tools,"Mirror events stay on this device. External calendars open separately.")
+      make("small",tools,"In Outlook for Android, enable Sync calendars. The mirror reads timed meetings from selected Android calendars every five minutes.")
+      button(row(tools),"Refresh calendars",refreshCalendar)
+      calendarPanel=make("section",tools)
+      refreshCalendar()
+      make("h3",tools,"Local events · saved on this mirror only")
     }
     if(name==="Reminders")say("Due items appear here and on your dashboard. No background alarms.")
     if(fitness)say(content(name))
@@ -549,6 +608,6 @@ window.mirrorStudio = function(root,settings,current) {
     if(part)part.onchange=draw
     draw()
   }
-  return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;watcher.disconnect();clearInterval(playerTimer);close()},remove:n=>localStorage.removeItem(key(n))}
+  return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;watcher.disconnect();clearInterval(playerTimer);clearInterval(calendarTimer);close()},remove:n=>localStorage.removeItem(key(n))}
 }
 

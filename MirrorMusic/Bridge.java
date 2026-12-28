@@ -5,6 +5,10 @@ import android.media.MediaMetadata;
 import android.graphics.Bitmap;
 import android.util.Base64;
 import android.media.AudioManager;
+import android.provider.CalendarContract.Calendars;
+import android.provider.CalendarContract.Instances;
+import android.database.Cursor;
+import org.json.JSONArray;
 import android.view.KeyEvent;
 
 import android.media.session.*;
@@ -96,11 +100,44 @@ public class Bridge extends NotificationListenerService {
     }
     return out.put("demo",demo).put("playing",state!=null&&state.getState()==PlaybackState.STATE_PLAYING);
   }
+  static JSONObject calendar(Context c,String action)throws Exception{
+    JSONObject out=new JSONObject();
+    if(c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=0)
+      return out.put("message","Open Mirror Music on Android, tap Allow read access to Android calendars, then return and refresh.");
+    try{
+      JSONArray rows=new JSONArray();
+      if(action.equals("calendars")){
+        try(Cursor r=c.getContentResolver().query(Calendars.CONTENT_URI,
+          new String[]{Calendars._ID,Calendars.CALENDAR_DISPLAY_NAME,Calendars.ACCOUNT_NAME},
+          Calendars.SYNC_EVENTS+"=1",null,null)){
+          if(r==null)throw new IOException();
+          while(r.moveToNext())rows.put(new JSONObject().put("id",r.getString(0))
+            .put("name",r.getString(1)).put("account",r.getString(2)));
+        }
+      }else{
+        long now=System.currentTimeMillis();
+        android.net.Uri.Builder uri=Instances.CONTENT_URI.buildUpon();
+        ContentUris.appendId(uri,now);
+        ContentUris.appendId(uri,now+7L*86400000);
+        String filter=Instances.CALENDAR_ID+"=? AND "+Instances.ALL_DAY+"=0 AND "+
+          "("+Instances.STATUS+" IS NULL OR "+Instances.STATUS+"!=2) AND ("+Instances.SELF_ATTENDEE_STATUS+" IS NULL OR "+Instances.SELF_ATTENDEE_STATUS+"!=2) AND "+Instances.END+">?";
+        try(Cursor r=c.getContentResolver().query(uri.build(),
+          new String[]{Instances.BEGIN,Instances.END,Instances.TITLE,Instances.ACCESS_LEVEL},
+          filter,new String[]{action.substring(7),Long.toString(now)},Instances.BEGIN+" ASC")){
+          if(r==null)throw new IOException();
+          while(rows.length()<60&&r.moveToNext())rows.put(new JSONObject()
+            .put("start",r.getLong(0)).put("end",r.getLong(1))
+            .put("title",r.getInt(3)==Instances.ACCESS_PRIVATE||r.getInt(3)==Instances.ACCESS_CONFIDENTIAL?"Busy":r.getString(2)));
+        }
+      }
+      return out.put("rows",rows);
+    }catch(Exception e){return out.put("message","Calendar unavailable. Check Android calendar sync and permissions.");}
+  }
   static void serve(Context c,Socket client)throws Exception{
     client.setSoTimeout(1500);
     BufferedReader in=new BufferedReader(new InputStreamReader(client.getInputStream(),"US-ASCII"));
     String line=in.readLine();
-    if(line==null||!line.matches("(POST|OPTIONS) /(status|play|pause|next|previous|louder|quieter) HTTP/1.[01]"))return;
+    if(line==null||!line.matches("(POST|OPTIONS) /(status|play|pause|next|previous|louder|quieter|calendars|events-[0-9]{1,19}) HTTP/1.[01]"))return;
     boolean origin=false,custom=false,host=false;
     for(int i=0;i<48;i++){
       String h=in.readLine();
@@ -112,8 +149,10 @@ public class Bridge extends NotificationListenerService {
     }
     boolean pre=line.startsWith("OPTIONS");
     if(!origin||!host||(!pre&&!custom))return;
-    String json=pre?"{}":command(c,line.split(" ")[1].substring(1)).toString();
+    String action=line.split(" ")[1].substring(1);
+    String json=pre?"{}":(action.equals("calendars")||action.startsWith("events-")?calendar(c,action):command(c,action)).toString();
     String headers="HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: http://localhost:8080\r\nAccess-Control-Allow-Methods: POST\r\nAccess-Control-Allow-Headers: X-Mirror\r\nCache-Control: no-store\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n";
     client.getOutputStream().write((headers+json).getBytes("UTF-8"));
   }
 }
+

@@ -53,6 +53,12 @@ public class Main extends Activity {
         }
       });
     }
-    setContentView(l);
+    Button permission=new Button(this);
+    permission.setText("Allow read access to Android calendars");
+    permission.setOnClickListener(v->requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR},42));
+    l.addView(permission);
+    android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+    scroll.addView(l);
+    setContentView(scroll);
   }
 }

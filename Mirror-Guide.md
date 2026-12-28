@@ -40,3 +40,12 @@ Leave Termux running and return to Chrome. If the port is already in use, try re
 
 With Apple Music already initialized, five separate Chrome reloads each began paused. After selecting Owner and tapping dashboard Play, Android reported playing at three and five seconds, then paused after tapping Pause. This checks session state, not speaker output, automatic playback, or five cold boots.
 
+
+## Optional meeting sync
+
+1. In Outlook for Android, sign in, open Settings, choose your account and enable Sync calendars under Calendar. Android Google calendars can also appear if calendar sync is on.
+2. In Mirror Music, choose Allow read access to Android calendars and approve Calendar access. Notification access keeps the companion service running.
+3. On the mirror, select your profile, open Apps > Calendar and refresh. Tap + beside each desired calendar. Tap a selected calendar again to remove it.
+4. The dashboard displays the next timed meeting. The calendar lists up to 60 timed events per selected calendar over the next seven days. It checks the local Android calendar every five minutes. Outlook and Google control when Android receives changes.
+
+The companion requests read access to all Android calendars. Its calendar endpoints are shared across profiles. Selecting a profile or hiding meeting titles only filters the display. Other people using this device can select a different profile or calendar. Leave sync off on an untrusted device.
