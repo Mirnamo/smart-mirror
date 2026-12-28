@@ -278,7 +278,7 @@ Module.register("MirrorLab", {
       Notes:'M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6M9 15l1-4 9-9 3 3-9 9ZM17 4l3 3',
       Settings:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2.1 2v4.4l2.1 2-2 3.5-2.5-1.4-2 .9L14 22h-4l-.6-2.8-2-.9-2.5 1.4-2-3.5 2.1-2V9.8l-2.1-2 2-3.5 2.5 1.4 2-.9ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
       Logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
-      Apps:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
+      Phone:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4M11 19h2',
       Retry:'M4 10a8 8 0 1 1 1 7M4 4v6h6'
     }
     function glass(b,key,label){
@@ -1021,6 +1021,9 @@ function createMirrorNotes(root, current, members, glass) {
   const launch = document.createElement("button")
   const nav = root.querySelector("nav")
   nav.insertBefore(launch,nav.lastChild)
+  const phoneLaunch=document.createElement("button")
+  glass(phoneLaunch,"Phone","Pair companion")
+  nav.insertBefore(phoneLaunch,nav.lastChild)
   const host = document.createElement("div")
   root.insertBefore(host,root.querySelector(".cover"))
   host.innerHTML = `
@@ -1044,16 +1047,24 @@ function createMirrorNotes(root, current, members, glass) {
       #mirrorWelcome .inkApp [role=status] {color:#ffdda1}
     </style>
     <button class="inkNote" hidden></button>
-    <div class="inkApp" hidden><section>
+    <div class="inkApp" hidden><section class="notePage">
       <div class="inkRow"><strong>Mirror notes</strong></div>
       <div class="inkRow"><label>To　<select aria-label="Recipient"></select></label><small class="sender"></small></div>
-      <div class="inkRow"><button class="primary companion">Pair companion</button><button class="revokeNotes">Unpair phones</button></div>
       <details><summary>Notes only</summary><div class="inkRow"><button class="pairAway">Pair phone · Away</button><button class="pairHome">Home Wi-Fi</button></div></details>
       <div class="pairNotes" hidden><img alt="One-time phone pairing code" style="max-width:230px;margin:auto;aspect-ratio:1;image-rendering:pixelated"><p></p></div>
       <canvas width="1000" height="500" aria-label="Draw a message"></canvas>
       <div class="inkRow colors"></div>
       <div class="inkRow"><button class="undo">Undo</button><button class="clear">Clear</button><button class="primary send">Leave note</button></div>
       <div role="status"></div><div class="inbox"></div>
+    </section>
+    <section class="companionPage" hidden>
+      <strong>Pair companion</strong>
+      <p class="pairOwner"></p>
+      <small>Connect both devices to Tailscale. Scan the code with your phone, then save the page in Safari.</small>
+      <div class="inkRow"><label>Send notes to　<select aria-label="Companion note recipient"></select></label></div>
+      <div class="inkRow"><button class="primary companion">Show QR code</button><button class="revokeNotes">Unpair phones</button></div>
+      <div role="status"></div>
+      <div class="pairNotes" hidden><img alt="One-time companion pairing code" style="max-width:280px;margin:auto;aspect-ratio:1;image-rendering:pixelated"><p></p></div>
     </section></div>`
   const q = s => host.querySelector(s)
   const app=q(".inkApp"), preview=q(".inkNote"), canvas=q("canvas"), to=q("select")
@@ -1116,7 +1127,7 @@ function createMirrorNotes(root, current, members, glass) {
   }
   function refresh() {
     const name=current(), items=name==="Guest"?[]:read(name)
-    launch.hidden=name==="Guest"
+    launch.hidden=phoneLaunch.hidden=name==="Guest"
     const unread=items.some(n=>!n.seen)
     launch.classList.toggle("unread",unread)
     glass(launch,"Notes",unread?"Notes · Unread messages":"Notes")
@@ -1147,16 +1158,19 @@ function createMirrorNotes(root, current, members, glass) {
       inbox.append(card)
     }
   }
-  const pairing=q(".pairNotes")
+  const notePage=q(".notePage"),companionPage=q(".companionPage")
+  const companionTo=companionPage.querySelector("select"),companionStatus=companionPage.querySelector("[role=status]")
   let expiry,serial=0,pulling=false
-  function hideCode(){clearTimeout(expiry);serial++;pairing.hidden=true;pairing.querySelector("img").removeAttribute("src")}
+  function hideCode(){clearTimeout(expiry);serial++;for(const pairing of host.querySelectorAll(".pairNotes")){pairing.hidden=true;pairing.querySelector("img").removeAttribute("src")}}
   async function noteAPI(action,data={}){
     const r=await fetch("http://localhost:18769/notes/"+action,{method:"POST",headers:{"X-Mirror":"pair"},body:JSON.stringify(data),signal:AbortSignal.timeout(18000)})
-    if(!r.ok)throw Error(r.status===503?"Sign into Tailscale on the laptop and phone, then try Pair phone · Away again.":"Notes service unavailable.")
+    if(!r.ok)throw Error(r.status===503?"Sign into Tailscale on the laptop and phone, then request a new code.":"Notes service unavailable.")
     return r.json()
   }
   async function pairPhone(away,full=false){
-    if(owner!==current()||!to.value)return
+    const page=full?companionPage:notePage
+    const status=page.querySelector("[role=status]"),to=page.querySelector("select"),pairing=page.querySelector(".pairNotes")
+    if(app.hidden||page.hidden||owner!==current()||!to.value)return
     hideCode()
     const id=serial,recipient=to.value
     status.textContent="Creating a one-time code…"
@@ -1170,11 +1184,26 @@ function createMirrorNotes(root, current, members, glass) {
       expiry=setTimeout(hideCode,300000)
     }catch(e){if(id===serial)status.textContent=e.message}
   }
+  phoneLaunch.onclick=()=>{
+    if(current()==="Guest"||document.body.dataset.mirrorPage!=="0"||!root.querySelector(".cover").hidden)return
+    hideCode()
+    owner=current()
+    const recipients=members().filter(n=>n!==owner)
+    companionTo.replaceChildren(...recipients.map(n=>new Option(n,n)))
+    q(".pairOwner").textContent="Profile · "+owner
+    companionStatus.textContent=recipients.length?"":"Add another family profile to pair for notes."
+    q(".companion").disabled=!recipients.length
+    notePage.hidden=true;companionPage.hidden=false
+    if(root.classList.contains("homeOnly"))root.querySelector(".pageTabs").hidden=false
+    app.hidden=false;app.scrollTop=0
+  }
+  companionTo.onchange=hideCode
   q(".companion").onclick=()=>pairPhone(true,true)
   q(".pairAway").onclick=()=>pairPhone(true)
   q(".pairHome").onclick=()=>pairPhone(false)
   to.addEventListener("change",hideCode)
   q(".revokeNotes").onclick=async()=>{
+    const status=companionStatus
     if(!confirm("Revoke companion and Notes access for "+owner+"?"))return
     hideCode()
     try{await noteAPI("revoke",{from:owner});status.textContent="Phones unpaired."}
@@ -1209,6 +1238,7 @@ function createMirrorNotes(root, current, members, glass) {
     refresh()
   }
   launch.onclick=preview.onclick=()=>{
+    hideCode();notePage.hidden=false;companionPage.hidden=true
     if(current()==="Guest")return
     if(root.classList.contains("homeOnly"))root.querySelector(".pageTabs").hidden=false
     owner=current()

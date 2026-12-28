@@ -45,7 +45,7 @@ for(const [label,id,path] of tools){
 }
 async function api(path,data){
  const r=await fetch('/app/'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(7000)})
- if(r.status===403){revoked=true;profile=null;dashboard();throw Error('Open Notes on your mirror, choose a recipient and tap Pair companion. Scan the new code in Safari.')}
+ if(r.status===403){revoked=true;profile=null;dashboard();throw Error('Tap the phone icon on the mirror’s Home toolbar, choose a recipient and tap Show QR code. Scan the new code in Safari.')}
  if(!r.ok)throw Error('Check the active mirror profile and try again.')
  return r.json()
 }
