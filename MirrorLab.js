@@ -252,11 +252,25 @@ Module.register("MirrorLab", {
     let generation = 0, stream, watching = false, busy = false, models
     let misses = 0, checking = false, periodic = false, interval, watchdog
     const toggle = document.createElement("button")
-    toggle.style.cssText = "position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:15px;min-height:40px;white-space:nowrap;padding:0 15px"
+    const glyphs={
+      Home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+      Weather:'M6 9a5 5 0 1 1 9-2M4 4l1 1M10 1v2M1 10h2M6 20a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.5 3.5 0 1 1 18 20Z',
+      Subway:'M5 14V6Q5 3 9 3h6q4 0 4 3v8q0 4-4 4H9q-4 0-4-4ZM5 11h14M12 3v8M9 18l-3 3m9-3 3 3M9 14.5h.1m5.8 0h.1',
+      Bus:'M4 18V6Q4 3 8 3h8q4 0 4 3v12ZM4 7h16M4 13h16M2 8v4m20-4v4M7 16h2m6 0h2M6 19v2m12-2v2',
+      Menu:'M3 5h18M3 12h18M3 19h18',
+      Mic:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v3m-4 0h8',
+      Camera:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+      Retry:'M4 10a8 8 0 1 1 1 7M4 4v6h6'
+    }
+    function glass(b,key,label){
+      b.classList.add("glassKey")
+      b.title=label;b.setAttribute("aria-label",label)
+      b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[key]+'"/></svg>'
+    }
+    toggle.className="motionKey"
     root.append(toggle)
     const labelChecks = () => {
-      toggle.textContent = !periodic ? "Enable motion camera" :
-        checking ? "Checking · Pause" : "Pause motion camera" + (misses ? " · "+misses+"/3 missed" : "")
+      glass(toggle,"Camera",!periodic?"Enable motion camera":checking?"Checking · Pause":"Pause motion camera")
       toggle.setAttribute("aria-pressed",String(periodic))
     }
     labelChecks()
@@ -382,9 +396,12 @@ Module.register("MirrorLab", {
     const menu=document.createElement("section")
     menu.className="suiteMenu";menu.hidden=true
     const more=document.createElement("button")
-    more.textContent="More";more.onclick=()=>{menu.hidden=!menu.hidden}
+    glass(more,"Menu","More pages")
+    const showMenu=open=>{menu.hidden=!open;more.setAttribute("aria-expanded",String(open))}
+    showMenu(false)
+    more.onclick=()=>showMenu(menu.hidden)
     const go=this.choosePage=i=>{
-      menu.hidden=true
+      showMenu(false)
       this.sendNotification("PAGE_SELECT",allowed(i)?i:0)
     }
     summary.onclick=()=>go(1)
@@ -393,7 +410,7 @@ Module.register("MirrorLab", {
     MM.getModules().withClass("MMM-Modulebar").enumerate(m=>{bar=m})
     const pageButtons=["Home","Weather","Subway","Bus",...extra].map((title,i)=>{
       const b=bar?.createButton(bar,i,{mirrorPage:i,title})||document.createElement("button")
-      b.textContent=title
+      if(i<4)glass(b,title,title);else b.textContent=title
       if(!bar)b.onclick=()=>go(i)
       ;(i<4?tabs:menu).append(b)
       return b
@@ -502,28 +519,39 @@ Module.register("MirrorLab", {
       more.setAttribute("aria-pressed",String(i>=4))
       document.querySelectorAll(".MMM-VideoPlayer video").forEach(v=>{if(i!==10)v.pause()})
       if(i!==11&&this.lastPage===11)this.sendNotification("MMM_REMOTEYOUTUBE_PAUSE")
+      const previous=this.lastPage
       this.lastPage=i
       manageList.hidden=i!==9
       manageList.href="https://calendar.google.com"
       manageList.textContent="Open Google Calendar ↗"
       pair(i)
+      if(previous!==undefined&&previous!==i&&cover.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+        const offset=i>previous?16:-16
+        document.querySelectorAll(".region.top.center,#mirrorWelcome :is(.stBoard,.hourStrip,.phoneCard,.manageList,.musicDock,.cityWeather)").forEach(node=>{
+          if(!node.getClientRects().length)return
+          node.animate([{opacity:0,translate:offset+"px 0"},{opacity:1,translate:"0 0"}],{duration:320,easing:"cubic-bezier(.22,.75,.25,1)"})
+        })
+      }
       if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),350)
     }
     this.pageChanged(0)
     const voiceButton=document.createElement("button")
     voiceButton.className="jarvisSwitch"
-    voiceButton.textContent="Jarvis"
+    glass(voiceButton,"Mic","Start Jarvis")
     const voiceInfo=document.createElement("div")
     voiceInfo.className="jarvisInfo"
     voiceInfo.setAttribute("role","status")
     voiceInfo.hidden=true
-    cover.before(voiceButton,voiceInfo)
+    const rail=document.createElement("div")
+    rail.className="glassRail";rail.setAttribute("role","group");rail.setAttribute("aria-label","Mirror controls")
+    cover.before(rail,voiceInfo)
+    rail.append(voiceButton,tabs)
     let voiceActive=false,noticeTimer,swipe
     const voice=action=>this.sendNotification("JARVIS_ACTION",action)
     const eligible=()=>cover.hidden&&this.active!=="Guest"&&settings.hidden&&el(".stTools").hidden&&lab.hidden&&!document.hidden
     this.voiceStatus=({text,active})=>{
       voiceActive=active
-      voiceButton.textContent=active?"Stop mic":"Jarvis"
+      glass(voiceButton,"Mic",active?"Stop microphone":"Start Jarvis")
       voiceButton.setAttribute("aria-pressed",String(active))
       clearTimeout(noticeTimer)
       voiceInfo.hidden=!text
@@ -580,6 +608,9 @@ Module.register("MirrorLab", {
     document.addEventListener("touchend",finish,{passive:true})
     const resetPage=()=>{
       document.body.classList.toggle("atWelcome",!cover.hidden)
+      rail.hidden=!cover.hidden
+      if(cover.hidden)rail.insertBefore(toggle,tabs)
+      else root.append(toggle)
       if(!cover.hidden&&voiceActive)voice("stop")
       if(!cover.hidden&&document.body.dataset.mirrorPage!=="0")go(0)
     }
@@ -606,7 +637,7 @@ Module.register("MirrorLab", {
       document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
       voiceButton.hidden=!prefs.jarvis||this.active==="Guest"
       if(voiceActive)voice("stop")
-      menu.hidden=true
+      showMenu(false)
       pageButtons.forEach((b,i)=>b.hidden=!allowed(i))
       tabs.hidden=!prefs.pages
       root.classList.toggle("homeOnly",tabs.hidden)
@@ -729,7 +760,7 @@ Module.register("MirrorLab", {
     }
     const unavailable = () => {
       pauseChecks()
-      toggle.textContent = "Camera unavailable · Retry"
+      glass(toggle,"Retry","Camera unavailable · Retry")
     }
     const sample = async token => {
       const standby = !cover.hidden && this.active === "Guest"
