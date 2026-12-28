@@ -6,7 +6,7 @@ const {lat,lon}=old.config
 config.modules=config.modules.filter(m=>m.module!=="weather")
 const news=config.modules.find(m=>m.module==="newsfeed")
 news.module="MMM-anotherNewsFeed"
-news.config={...news.config,showImage:false,animationSpeed:450}
+news.config={...news.config,showImage:true,animationSpeed:450}
 config.modules.push(
  {module:"MMM-pages",config:{modules:[["clock","calendar","compliments",news.module],["MMM-OneCallWeather"],["MMM-MTA-SubwayAlerts"],["MMM-MTA-BusAlerts"]],fixed:["MirrorLab","MMM-SeasonalBorders","MMM-Gestures","MMM-WhisperGPT","alert","updatenotification","MMM-pages"],animationTime:150}},
  {module:"MMM-SeasonalBorders",position:"fullscreen_above",config:{lat,lon,holidays:["usa"],brightness:.52,renderScale:.5,maxFps:10}},

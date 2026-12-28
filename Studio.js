@@ -135,6 +135,9 @@ window.mirrorStudio = function(root,settings,current) {
   const dock=make("div",root,undefined,"musicDock")
   nav.before(dock)
   dock.append(strip,nav)
+  const classicNews=button(dock,"",()=>open("News"))
+  classicNews.className="newsWidget classicNews"
+  classicNews.hidden=true
   const dockSize=new ResizeObserver(()=>{
     root.style.setProperty("--dock-height",dock.offsetHeight+"px")
   })
@@ -150,6 +153,21 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .jarvisSwitch[aria-pressed=true]{color:#081b15;background:#a5ebda}
     #mirrorWelcome .jarvisInfo{position:absolute;z-index:8;top:95px;left:10%;width:80%;box-sizing:border-box;background:#102a2a;color:white;border:1px solid #7ab6ab;border-radius:14px;font-size:18px;padding:14px;pointer-events:none}
     #mirrorWelcome .newsWidget,.module.MMM-anotherNewsFeed{touch-action:pan-y}
+    .module.MMM-anotherNewsFeed {display:none!important}
+    #mirrorWelcome .musicDock .classicNews {width:min(100%,850px);height:clamp(85px,12vh,145px);border:0;padding:0;background:none;text-align:left;border-radius:0}
+    #mirrorWelcome .classicNews b {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font:400 17px/1.2 sans-serif}
+    #mirrorWelcome .newsStory {position:relative;display:flex;align-items:center;gap:10px;text-align:left;isolation:isolate;overflow:hidden;border-radius:8px;height:100%}
+    #mirrorWelcome .newsStory img {width:clamp(52px,11vw,92px);height:min(100%,88px);border-radius:8px;object-fit:cover;flex:none}
+    #mirrorWelcome .newsStory b {min-width:0;font-size:clamp(14px,var(--sz),19px);line-height:1.2}
+    #mirrorWelcome .newsStory.Magazine {flex-direction:column;align-items:stretch;gap:4px}
+    #mirrorWelcome .newsStory.Magazine img {width:100%;flex:1;min-height:24px;height:0}
+    #mirrorWelcome .newsStory.Magazine b {-webkit-line-clamp:2;font-size:15px}
+    #mirrorWelcome .newsStory.Cinematic {align-items:flex-end}
+    #mirrorWelcome .newsStory.Cinematic img {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+    #mirrorWelcome .newsStory.Cinematic b {color:white;padding:22px 9px 7px;width:100%;background:linear-gradient(transparent,#000b 25%,#000e);font-size:16px}
+    #mirrorWelcome .stGrid button.newsWidget {display:flex;flex-direction:column;justify-content:center;align-items:stretch}
+    #mirrorWelcome .newsWidget .newsStory {min-height:0}
+    #mirrorWelcome .stGrid .newsStory:not(.Cinematic):not(.Magazine) {height:auto;max-height:100%}
     #mirrorWelcome .pageTabs button {min-height:44px;flex:1;max-width:135px;padding:0 2px;font-size:clamp(13px,2.6vw,17px);background:#091315}
     #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
     #mirrorWelcome .stBoard .stGrid {top:100px}
@@ -257,6 +275,7 @@ window.mirrorStudio = function(root,settings,current) {
   settings.querySelector(".fields").before(group)
   const section=title=>{const d=make("details",group);make("summary",d,title);return d}
   const look=section("Theme, background & type")
+  const newsStyle=choice(group,"News picture style",["Thumbnail","Magazine","Cinematic"])
   const theme=choice(look,"Theme",Object.keys(themes))
   const wall=choice(look,"Background",["Black","Gradient","Animated","Photo"])
   const file=input(look,"Photo","file");file.accept="image/*"
@@ -309,8 +328,8 @@ window.mirrorStudio = function(root,settings,current) {
     } catch {photoStatus.textContent="Choose a readable JPG or PNG."}
     finally {if(ticket===version)loading=false}
   }
-  const controls={theme,wall,font,size,color,mode,assistant,lang,rate,provider,account}
-  const initial={theme:"Elegant",wall:"Gradient",font:"Theme default",size:20,color:"#faf7ef",mode:"Automatic",assistant:"Local readout",lang:"en-US",rate:1,provider:"Local only",account:""}
+  const controls={theme,wall,font,size,color,mode,assistant,lang,rate,provider,account,newsStyle}
+  const initial={newsStyle:"Thumbnail",theme:"Elegant",wall:"Gradient",font:"Theme default",size:20,color:"#faf7ef",mode:"Automatic",assistant:"Local readout",lang:"en-US",rate:1,provider:"Local only",account:""}
   function fill(v){
     version++;loading=false
     group.querySelectorAll("details").forEach(d=>d.open=false)
@@ -402,10 +421,29 @@ window.mirrorStudio = function(root,settings,current) {
     }
   }
   const visible={Clock:"clock",Calendar:"calendar",Weather:"weather",News:"newsfeed",Compliment:"compliments"}
+  function drawNews(parent){
+    const headline=document.querySelector(".MMM-anotherNewsFeed .newsfeed-title")
+    const title=headline?.textContent.trim()||"Waiting for headlines"
+    const background=headline?.closest(".container")?.querySelector(".newsfeed-image")?.style.backgroundImage
+    const url=background?.match(/^url\(["']?(https?:\/\/.*?)["']?\)$/)?.[1]
+    const story=make("div",parent,undefined,"newsStory")
+    if(url){
+      const img=make("img",story)
+      img.alt=""
+      img.referrerPolicy="no-referrer"
+      story.classList.add(p.newsStyle||"Thumbnail")
+      img.onerror=()=>{img.remove();story.className="newsStory"}
+      img.src=url
+    }
+    make("b",story,title)
+  }
   function tick(){
     meetings=meetings.filter(m=>m.end>Date.now())
     nextMeeting.hidden=!board.hidden||!welcome.hidden||!p.calendar||current()==="Guest"||!meetings.length
     nextMeeting.textContent=nextMeeting.hidden?"":"Calendar · "+meetingText(meetings[0])
+    classicNews.hidden=!board.hidden||!p.newsfeed||!welcome.hidden||document.body.dataset.mirrorPage!=="0"
+    classicNews.replaceChildren()
+    if(!classicNews.hidden)drawNews(classicNews)
     if(board.hidden||!p.layouts)return
     const order=p.layouts[p.mode==="Automatic"?period():p.mode]
     deck.replaceChildren()
@@ -417,6 +455,7 @@ window.mirrorStudio = function(root,settings,current) {
       b.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
       b.classList.toggle("rightColumn",i%2===1)
       make("span",b,name)
+      if(name==="News"){drawNews(b);return}
       const value=content(name)
       if(name==="Clock"||name==="Weather"&&value.length<12){
         const [main,sub]=value.split("\n")
@@ -434,7 +473,7 @@ window.mirrorStudio = function(root,settings,current) {
     board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
     document.body.classList.toggle("customBoard",!board.hidden)
     strip.hidden=true
-    root.style.setProperty("--dock-edge",board.hidden?"clamp(54px,10vh,110px)":"max(2vh,env(safe-area-inset-bottom))")
+    root.style.setProperty("--dock-edge","max(2vh,env(safe-area-inset-bottom))")
     board.dataset.theme=p.theme
     const [tone,base,family]=themes[p.theme]||themes.Elegant
     dock.style.setProperty("--player-accent",p.layouts?tone:"#b9ebde")
