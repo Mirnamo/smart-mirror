@@ -429,9 +429,6 @@ window.mirrorStudio = function(root,settings,current,glass) {
     return true
   }
   const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music"]
-  const launcher=button(nav,"Apps",()=>open())
-  glass(launcher,"Apps","Apps")
-  nav.insertBefore(launcher,nav.lastChild)
   const read=()=>{try{return JSON.parse(localStorage.getItem(key(current())))||{}}catch{return {}}}
   function persist(next){
     try{localStorage.setItem(key(current()),JSON.stringify(next));data=next;tick();return true}
@@ -555,8 +552,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
     data=read()
     meetings=[]
     refreshCalendar()
-    launcher.hidden=current()==="Guest"
-    board.hidden=launcher.hidden||!p.layouts||p.mode==="Classic"
+    board.hidden=current()==="Guest"||!p.layouts||p.mode==="Classic"
     document.body.classList.toggle("customBoard",!board.hidden)
     strip.hidden=true
     root.style.setProperty("--dock-edge","max(2vh,env(safe-area-inset-bottom))")
