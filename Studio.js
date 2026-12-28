@@ -146,8 +146,21 @@ window.mirrorStudio = function(root,settings,current) {
   tools.hidden=true
   const skin=make("style",root)
   make("style",root,`
+    .module.MMM-Modulebar,body.atWelcome .suiteMenu,body.atWelcome .manageList {display:none!important}
+    #mirrorWelcome .suiteMenu {position:absolute;inset:95px 5% auto;max-height:68vh;overflow:auto;pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#091315;padding:16px;border:1px solid #395457;border-radius:18px;z-index:3}
+    #mirrorWelcome .suiteMenu[hidden],#mirrorWelcome .suiteMenu button[hidden]{display:none!important}
+    #mirrorWelcome .suiteMenu a,#mirrorWelcome .manageList {color:var(--tone,#beece5);font:18px/48px sans-serif;text-align:center}
+    #mirrorWelcome .manageList {position:absolute;top:92px;left:10%;width:80%;pointer-events:auto}
+    body:is([data-mirror-page="7"],[data-mirror-page="8"],[data-mirror-page="9"]) .region.top.center {top:150px!important}
+    .MMM-MyGCalendar :is(.gcal-month-title,.gcal-day-number,.gcal-day-month-tag) {color:#edfafa!important}
+    .MMM-MyGCalendar .gcal-today {background:#24515b!important}
+    .MMM-MyGCalendar .gcal-today .gcal-day-number {background:#1569bd!important}
+    :is(.MMM-NeedList,.MMM-Chores) .module-content * {color:#e0edec!important;opacity:1!important}
+    :is(.MMM-RemoteYoutube,.MMM-VideoPlayer) :is(input,button,input::file-selector-button) {box-sizing:border-box;max-width:100%;font:18px sans-serif;color:white;background:#142529;border:1px solid #547575;border-radius:12px;min-height:48px;padding:10px;margin:6px 0}
+    .MMM-VideoPlayer video {display:block;max-width:100%;margin:18px auto}
+    .MMM-RemoteYoutube input {width:min(420px,100%);margin-right:12px}
     #mirrorWelcome .pageTabs {position:absolute;top:38px;left:5%;width:90%;display:flex;justify-content:center;gap:5px}
-    body.customBoard :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed),
+    body.customBoard :is(.module.clock,.module.calendar:not(.notionAgenda),.module.compliments,.module.MMM-anotherNewsFeed),
     body.atWelcome :is(.module.clock,.module.calendar,.module.compliments,.module.MMM-anotherNewsFeed) {display:none!important}
     #mirrorWelcome .jarvisSwitch {position:absolute;top:5px;left:5%;font-size:14px;padding:0 12px;min-height:40px}
     #mirrorWelcome .jarvisSwitch[aria-pressed=true]{color:#081b15;background:#a5ebda}

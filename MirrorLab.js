@@ -1,5 +1,5 @@
 Module.register("MirrorLab", {
-  getScripts() { return [this.file("face.js"),this.file("qrcode.js"),this.file("Studio.js")] },
+  getScripts() { return [this.file("qrcode.js"),this.file("Studio.js")] },
   defaults: { name: "Owner" },
   start() {
     this.key = "MirrorLab.family.v1"
@@ -17,6 +17,9 @@ Module.register("MirrorLab", {
     this.sequence = 0
   },
   notificationReceived(event, payload) {
+    if(event==="MIRROR_BAR")this.choosePage?.(payload)
+    if(event==="MOTION_DETECTED")this.motionSeen?.()
+    if(event==="MOTION_FAILED")this.motionFailed?.()
     if(event==="ARTICLE_NEXT"||event==="ARTICLE_PREVIOUS")this.refreshHeadline?.()
     if(event==="GESTURE")this.movePage?.(payload.gesture)
     if(event==="JARVIS_STATUS")this.voiceStatus?.(payload)
@@ -228,7 +231,7 @@ Module.register("MirrorLab", {
       this.scanTimer = setTimeout(() => this.finishScan({id}), 12000)
       this.sendNotification("MIRROR_SCAN_REQUEST", {id})
     }
-    const faceKey = name => "MirrorLab.face.v1." + name
+    const faceKey = name => "MirrorLab.smai.v1." + name
     const setup = document.createElement("div")
     setup.className = "picker"
     setup.hidden = true
@@ -252,8 +255,8 @@ Module.register("MirrorLab", {
     toggle.style.cssText = "position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:15px;min-height:40px;white-space:nowrap;padding:0 15px"
     root.append(toggle)
     const labelChecks = () => {
-      toggle.textContent = !periodic ? "Start 15s camera checks" :
-        checking ? "Checking · Pause" : "Pause camera checks" + (misses ? " · "+misses+"/3 missed" : "")
+      toggle.textContent = !periodic ? "Enable motion camera" :
+        checking ? "Checking · Pause" : "Pause motion camera" + (misses ? " · "+misses+"/3 missed" : "")
       toggle.setAttribute("aria-pressed",String(periodic))
     }
     labelChecks()
@@ -291,11 +294,17 @@ Module.register("MirrorLab", {
       photo:"Photo test button"
     }
     const modules={
-      pages:"Page navigation", borders:"Seasonal borders", weather:"OneCall weather",
+      pages:"Page navigation", borders:"Seasonal borders", weather:"Meteo weather",
       subway:"MTA subway alerts", bus:"MTA bus alerts",
       gestures:"Swipe gestures",jarvis:"Jarvis voice controls",newsfeed:"News headlines"
     }
+    const extra=["Rain radar","Kitchen timer","Prayer times","Need list","Chores","Google calendar","Video player","YouTube","Transit departures","My commute","Notion calendar","Home Connect"]
+    const external=["MMM-PublicTransit","MMM-MyCommute","MMM-NotionCalendar","MMM-HomeConnect2"]
+    const connected=external.map(name=>config.modules.some(m=>m.module===name&&!m.disabled))
+    const ids=["","weather","subway","bus","radar","timer","prayer","needs","chores","gcal","video","youtube","transit","commute","notion","appliances"]
+    extra.forEach((title,n)=>modules[ids[n+4]]=title)
     const defaults = {greeting:"",accent:"#f4d798",fullDay:false,date:true,art:true,
+      ...Object.fromEntries(ids.slice(4).map(id=>[id,true])),
       pages:true,borders:true,subway:true,bus:true,gestures:true,jarvis:true,
       clock:true,calendar:true,weather:true,compliments:true,newsfeed:true,preview:true,photo:true}
     let prefs
@@ -369,17 +378,41 @@ Module.register("MirrorLab", {
     summary.textContent="New York City · Weather"
     const hours=document.createElement("div")
     hours.className="hourStrip"
-    const allowed=i=>i===0||Boolean(prefs?.pages&&prefs[["","weather","subway","bus"][i]])
-    const go=i=>this.sendNotification("PAGE_SELECT",allowed(i)?i:0)
+    const allowed=i=>i===0||Boolean(prefs?.pages&&prefs[ids[i]]&&(i<12||connected[i-12]))
+    const menu=document.createElement("section")
+    menu.className="suiteMenu";menu.hidden=true
+    const more=document.createElement("button")
+    more.textContent="More";more.onclick=()=>{menu.hidden=!menu.hidden}
+    const go=this.choosePage=i=>{
+      menu.hidden=true
+      this.sendNotification("PAGE_SELECT",allowed(i)?i:0)
+    }
     summary.onclick=()=>go(1)
     root.addEventListener("mirror-weather",()=>go(1))
-    for(const [i,title] of ["Home","Weather","Subway","Bus"].entries()){
-      const b=document.createElement("button")
+    let bar
+    MM.getModules().withClass("MMM-Modulebar").enumerate(m=>{bar=m})
+    const pageButtons=["Home","Weather","Subway","Bus",...extra].map((title,i)=>{
+      const b=bar?.createButton(bar,i,{mirrorPage:i,title})||document.createElement("button")
       b.textContent=title
-      b.onclick=()=>go(i)
-      tabs.append(b)
+      if(!bar)b.onclick=()=>go(i)
+      ;(i<4?tabs:menu).append(b)
+      return b
+    })
+    tabs.append(more)
+    const link=(target,label,url)=>{
+      const a=document.createElement("a");a.href=url;a.textContent=label;a.target="_blank";a.rel="noopener";target.append(a);return a
     }
-    cover.before(tabs,summary,hours)
+    link(menu,"Remote control","/remote.html")
+    const manageList=link(root,"","")
+    manageList.className="manageList";manageList.hidden=true
+    const setupText=["Transit API key and stop IDs","Google Directions key and route","Notion integration and database","Home Connect client ID and pairing"]
+    extra.slice(8).forEach((title,k)=>{
+      if(connected[k])return
+      const input=field('[name="'+ids[k+12]+'"]')
+      input.disabled=true;input.parentElement.firstChild.textContent=title+" · setup needed"
+      const hint=document.createElement("small");hint.textContent=setupText[k];input.parentElement.after(hint)
+    })
+    cover.before(tabs,summary,hours,menu,manageList)
     this.paintForecast=error=>{
       if(error){summary.textContent="Forecast unavailable · retrying";return}
       if(!this.forecast)return
@@ -400,7 +433,15 @@ Module.register("MirrorLab", {
       if(!allowed(i)){go(0);return}
       document.body.dataset.mirrorPage=String(i)
       document.querySelector(".region.top.center")?.scrollTo(0,0)
-      Array.from(tabs.children).forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)))
+      pageButtons.forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)))
+      more.setAttribute("aria-pressed",String(i>=4))
+      document.querySelectorAll(".MMM-VideoPlayer video").forEach(v=>{if(i!==10)v.pause()})
+      if(i!==11&&this.lastPage===11)this.sendNotification("MMM_REMOTEYOUTUBE_PAUSE")
+      this.lastPage=i
+      manageList.hidden=![7,8,9].includes(i)
+      manageList.href=i===7?"http://127.0.0.1:8082":i===8?"http://127.0.0.1:5003":"https://calendar.google.com"
+      manageList.textContent=i===7?"Edit shopping list ↗":i===8?"Manage chores ↗":"Open Google Calendar ↗"
+      if(i===4)setTimeout(()=>window.dispatchEvent(new Event("resize")),350)
     }
     this.pageChanged(0)
     const voiceButton=document.createElement("button")
@@ -452,13 +493,13 @@ Module.register("MirrorLab", {
     }
     this.movePage=dir=>{
       if(!prefs.gestures||!eligible())return
-      const pages=[0,1,2,3].filter(allowed)
+      const pages=ids.map((_,i)=>i).filter(allowed)
       const here=pages.indexOf(Number(document.body.dataset.mirrorPage))
       if(pages.length>1)go(pages[(here+(dir==="LEFT"?1:-1)+pages.length)%pages.length])
     }
     const begin=e=>{
       swipe=null
-      if(!eligible()||!prefs.gestures||e.touches.length!==1||e.target.closest("input,select,textarea,canvas,.inkApp,.musicDock,.pageTabs,.picker,.jarvisSwitch"))return
+      if(!eligible()||!prefs.gestures||!menu.hidden||e.touches.length!==1||e.target.closest("input,select,textarea,canvas,video,.leaflet-container,.inkApp,.musicDock,.pageTabs,.picker,.jarvisSwitch"))return
       const t=e.touches[0]
       swipe={x:t.clientX,y:t.clientY,news:!!e.target.closest(".MMM-anotherNewsFeed,.newsWidget")}
     }
@@ -499,13 +540,14 @@ Module.register("MirrorLab", {
       document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
       voiceButton.hidden=!prefs.jarvis||this.active==="Guest"
       if(voiceActive)voice("stop")
-      Array.from(tabs.children).forEach((b,i)=>b.hidden=!allowed(i))
-      tabs.hidden=![1,2,3].some(allowed)
+      menu.hidden=true
+      pageButtons.forEach((b,i)=>b.hidden=!allowed(i))
+      tabs.hidden=!prefs.pages
       root.classList.toggle("homeOnly",tabs.hidden)
       document.body.classList.toggle("mirrorHomeOnly",tabs.hidden)
       if(!allowed(Number(document.body.dataset.mirrorPage)))go(0)
       style.textContent=["clock","calendar","weather","compliments","newsfeed"].filter(id=>!prefs[id])
-        .map(id=>".module."+(id==="newsfeed"?"MMM-anotherNewsFeed":id)+"{display:none!important}").join("\n")
+        .map(id=>".module."+(id==="newsfeed"?"MMM-anotherNewsFeed":id==="calendar"?"calendar:not(.notionAgenda)":id)+"{display:none!important}").join("\n")
       MM.getModules().withClass("clock").enumerate(m=>{
         m.config.timeFormat=prefs.fullDay?24:12
         m.config.showPeriod=true
@@ -519,7 +561,10 @@ Module.register("MirrorLab", {
       studio.fill(values)
       field("#mirrorGreeting").value=values.greeting
       field("select").value=values.accent
-      for(const id of Object.keys({...options,...modules}))field('[name="'+id+'"]').checked=values[id]
+      for(const id of Object.keys({...options,...modules})){
+        const input=field('[name="'+id+'"]')
+        input.checked=!input.disabled&&values[id]
+      }
       updateHint()
       field("[role=alert]").textContent=""
     }
@@ -571,11 +616,16 @@ Module.register("MirrorLab", {
       info.textContent = "Face deleted"
       refresh()
     }
-    const f = window.faceapi
-    const detect = () => f.detectAllFaces(video,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.4}))
-    const describe = () => detect().withFaceLandmarks(true).withFaceDescriptors()
+    const describe = () => {
+      const frame=document.createElement("canvas")
+      frame.width=video.videoWidth;frame.height=video.videoHeight
+      frame.getContext("2d").drawImage(video,0,0)
+      return window.smaiDescribe(frame)
+    }
+    const detect=describe
+    const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
     const rank = vector => enrolled().map(name => ({
-      name, distance:f.euclideanDistance(vector,JSON.parse(localStorage.getItem(faceKey(name))))
+      name, distance:distance(vector,JSON.parse(localStorage.getItem(faceKey(name))))
     })).sort((a,b)=>a.distance-b.distance)
     const fail = () => {
       stop()
@@ -604,6 +654,7 @@ Module.register("MirrorLab", {
       }
     }
     const pauseChecks = () => {
+      this.sendNotification("MIRROR_MOTION",false)
       periodic = false
       clearInterval(interval)
       if (checking) stop()
@@ -622,8 +673,7 @@ Module.register("MirrorLab", {
       frame.getContext("2d").drawImage(video,0,0)
       stream.getTracks().forEach(t => t.stop())
       video.srcObject = stream = null
-      const task = f.detectAllFaces(frame,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.4}))
-      const results = await (standby ? task.withFaceLandmarks(true).withFaceDescriptors() : task)
+      const results = await window.smaiDescribe(frame)
       if (generation !== token) return
       stop()
       if (standby) {
@@ -638,18 +688,33 @@ Module.register("MirrorLab", {
         labelChecks()
       }
     }
-    const tick = () => {
-      if (!periodic || document.hidden || !picker.hidden || !lab.hidden || !setup.hidden || watching || checking || this.scan) return
-      startCamera("presence")
+    let lastMotion=0
+    this.motionFailed=unavailable
+    this.motionSeen=()=>{
+      if(!periodic||document.hidden)return
+      lastMotion=Date.now()
+      if(this.active==="Guest"&&!cover.hidden&&picker.hidden&&lab.hidden&&setup.hidden&&!watching&&!checking&&!this.scan&&enrolled().length){
+        this.sendNotification("MIRROR_MOTION",false)
+        startCamera("presence")
+      }
     }
+    const tick = () => {
+      if(!periodic)return
+      const ready=!document.hidden&&picker.hidden&&lab.hidden&&setup.hidden&&!watching&&!checking&&!this.scan
+      this.sendNotification("MIRROR_MOTION",ready)
+      if(this.active!=="Guest"&&Date.now()-lastMotion>60000)this.logout()
+    }
+    root.addEventListener("pointerdown",()=>{lastMotion=Date.now()},true)
+    document.addEventListener("visibilitychange",tick)
     toggle.onclick = () => {
       if (periodic) return pauseChecks()
       periodic = true
       labelChecks()
-      interval = setInterval(tick,15000)
+      lastMotion=Date.now(); tick(); interval = setInterval(tick,2000)
     }
     root.addEventListener("pointerdown", e => { if (checking && e.target !== toggle) stop() },true)
     const startCamera = async auto => {
+      this.sendNotification("MIRROR_MOTION",false)
       stop()
       const token = generation
       checking = auto === "presence"
@@ -672,11 +737,6 @@ Module.register("MirrorLab", {
         video.hidden = false
         video.srcObject = stream
         await video.play()
-        await f.tf.setBackend("cpu")
-        if (token !== generation) return
-        if (!models) models = Promise.all([f.nets.tinyFaceDetector,f.nets.faceLandmark68TinyNet,f.nets.faceRecognitionNet].map(net=>net.loadFromUri(this.file(""))))
-        await models
-        if (token !== generation) return
         if (checking) {
           await new Promise(resolve => setTimeout(resolve,600))
           if (generation === token) await sample(token)
@@ -754,30 +814,32 @@ Module.register("MirrorLab", {
     for (const label of ["Close","Test photos"]) {
       const btn = document.createElement("button")
       btn.textContent = label
-      btn.style.cssText = "background:#bef6ed;border:0;border-radius:30px;padding:14px 20px;margin:15px 5px 0;font:20px sans-serif"
+      btn.style.cssText = "color:#071212!important;background:#bef6ed;border:0;border-radius:30px;padding:14px 20px;margin:15px 5px 0;font:20px sans-serif"
       btn.onclick = async () => {
         if (label === "Close") { panel.hidden = true; return }
         title.textContent = label
         const buttons = panel.querySelectorAll("button")
         buttons.forEach(b => b.disabled = true)
         try {
-          status.textContent = "Loading local models…"
-          const f = window.faceapi
-          await f.tf.setBackend("cpu")
-          const root = this.file("")
-          for (const net of [f.nets.tinyFaceDetector,f.nets.faceLandmark68TinyNet,f.nets.faceRecognitionNet]) await net.loadFromUri(root)
           const vectors = []
           for (const name of ["obama","obama2","biden"]) {
             status.textContent = "Reading photo " + (vectors.length+1) + " of 3"
-            const img = await f.fetchImage(this.file(name+".jpg"))
-            const result = await f.detectSingleFace(img,new f.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:0.2})).withFaceLandmarks(true).withFaceDescriptor()
+            const img=new Image()
+            img.src=this.file(name+".jpg")
+            await img.decode()
+            const frame=document.createElement("canvas")
+            const scale=Math.min(1,640/img.width,480/img.height)
+            frame.width=img.width*scale;frame.height=img.height*scale
+            frame.getContext("2d").drawImage(img,0,0,frame.width,frame.height)
+            const [result]=await window.smaiDescribe(frame)
             if (!result) throw Error("No face in "+name)
             vectors.push(result.descriptor)
           }
           const [a,b,c] = vectors
-          const same = f.euclideanDistance(a,b), other = f.euclideanDistance(a,c)
-          title.textContent = same < .55 && other >= .55 ? "Both checks passed" : "Check results"
-          status.textContent = "Same person " + same.toFixed(3) + "  ·  Different person " + other.toFixed(3) + "  ·  Cutoff 0.55"
+          const dist=v=>Math.hypot(...a.map((x,i)=>x-v[i]))
+          const same=dist(b),other=dist(c)
+          title.textContent = same < .5 && other >= .5 ? "Both checks passed" : "Check results"
+          status.textContent = "Same person " + same.toFixed(3) + "  ·  Different person " + other.toFixed(3) + "  ·  Cutoff 0.50"
         } catch(e) { status.textContent = String(e) }
         finally { buttons.forEach(b => b.disabled = false) }
       }

@@ -1,0 +1,52 @@
+# Dashboard modules
+
+Use **More** on the dashboard for radar, timer, prayer times, shopping, chores, calendar, video, YouTube and local remote control. Select **Settings** to choose pages per profile. Weather uses MMM-Meteo. The map and prayer times use the existing New York coordinates. Prayer times use calculation method 2. Review them against your local mosque before relying on them.
+
+## Camera
+
+1. Open Face setup from the welcome screen. Choose a profile and start the camera. Allow camera access when prompted.
+2. Save one face in good light. Repeat for each person. Old templates remain in browser storage and are ignored by the new matcher.
+3. Use Face sign-in for one scan. Alternatively enable the motion camera to watch for movement. This keeps the camera active and signs out after about a minute without movement or touch. Sitting still can trigger logout. Pause the camera to stop monitoring.
+4. Use Switch profile if the scan fails. This is personalization, not an access control system.
+
+The Android adaptation of MMM-Face-Recognition-SMAI sends frames over the local emulator bridge to SmaiBridge.py on the laptop. The bridge computes descriptors in memory. Enrollment stores a descriptor in the mirror browser. A standalone tablet needs a different inference host or an on-device port. No camera activity is required for Photo test.
+
+## Optional connections
+
+The staged checkout lives under %LOCALAPPDATA%\SmartMirror\addons\suite. Use Mirror-Packages.cmd from PowerShell to list modules with MMPM. Changes to the Windows copies require separate deployment to Android. Run Mirror-Packages.cmd --help for other commands.
+
+Create connections.json in the parent addons folder only when ready. Include only the entries you actually use. The example below shows the keys. Never commit this file, generated configurations or pairing data. Connections here are shared by the mirror. Profile page switches only affect visibility. Keep individual calendars in the profile settings for private views.
+
+~~~json
+{
+  "MyGCalendar":{"calendars":[{"url":"PRIVATE_ICAL_URL","name":"Family","color":"#4285f4"}]},
+  "NotionCalendar":{"token":"INTERNAL_INTEGRATION_SECRET","dataSourceId":"DATA_SOURCE_ID","nameProperty":"Name","dateProperty":"Date"},
+  "PublicTransit":{"global_stop_ids":"STOP_ID","apiKey":"TRANSIT_KEY"},
+  "MyCommute":{"apiKey":"DIRECTIONS_KEY","origin":"START","destinations":[{"destination":"END","label":"Work"}]},
+  "HomeConnect2":{"clientId":"CLIENT_ID"}
+}
+~~~
+
+Grant Notion access to the selected data source. Home Connect needs QR pairing after activation. Check API billing and limits before enabling travel services. With MusicPlay running, run Apply-Connections.ps1 and restart the emulator. Keep administration local. The remote interface is at http://localhost:8080/remote.html inside Android.
+
+## Rebuilding
+
+Use the pinned repositories below in addons/suite, with addons/configured.js from the earlier setup. Install production npm dependencies in each module with lifecycle scripts disabled. Run node /path/to/MirrorSuite.cjs from suite. Copy the resulting module folders including dependencies, excluding Git metadata, into MagicMirror/modules. Preserve existing runtime data. Use suite-config.js as config/config.js. Use Update-Mirror.ps1 to sync the dashboard. The camera bridge expects a Windows virtual environment at %LOCALAPPDATA%\SmartMirror\smai with dlib-bin, face-recognition-models, face-recognition, numpy, pillow, click and setuptools below 81. The MMPM environment is at %LOCALAPPDATA%\SmartMirror\manager with a directory junction from ~/MagicMirror/modules to the suite folder. Install Git for Windows for basename support.
+
+- [MMM-Chores](https://github.com/PierreGode/MMM-Chores/tree/21979a72f19e6acfe259ab187fd943ebd7f96df0)
+- [MMM-Face-Recognition-SMAI](https://github.com/EbenKouao/MMM-Face-Recognition-SMAI/tree/ea0a5ededcb1b4ebdfa41430767e0916bdaaa31f)
+- [MMM-HomeConnect2](https://github.com/HeikoGr/MMM-HomeConnect2/tree/0f62c50c998c5c65d2b3f02b4d9ccaf25f1f79eb)
+- [MMM-KitchenTimer](https://github.com/bwente/MMM-KitchenTimer/tree/2a70109a66f9a97615cd6e94a8d76cafedea5436)
+- [MMM-Meteo](https://github.com/FabienBounoir/MMM-Meteo/tree/488dcc1427313b80b96c3af3078087e3a02e928a)
+- [MMM-Modulebar](https://github.com/Snille/MMM-Modulebar/tree/659c45b4a718e46187d054b5d9fc84aef72d8479)
+- [MMM-MotionDetector](https://github.com/rejas/MMM-MotionDetector/tree/06c973c3cb402a6cd5ea5f7a0e2bc480579c54f1)
+- [MMM-MyCommute](https://github.com/qistoph/MMM-MyCommute/tree/ebe3dfa14b6341b21f57cbbe39b0428276db695a)
+- [MMM-MyGCalendar](https://github.com/johnster000/MMM-MyGCalendar/tree/4d118c69304d67033bb342fc80161a49066e7262)
+- [MMM-MyPrayerTimes](https://github.com/htilburgs/MMM-MyPrayerTimes/tree/b57eac65e8ae2cbe7e1a7e18e08ef537a107da3f)
+- [MMM-NeedList](https://github.com/johnster000/MMM-NeedList/tree/3abad0337a1be44cc3a20440f66513fc036c27dd)
+- [MMM-NotionCalendar](https://github.com/JHWelch/MMM-NotionCalendar/tree/ec0fc1ed67d6741f3bc0dc0d6dae1ee273317888)
+- [MMM-PublicTransit](https://github.com/thariq-shanavas/MMM-PublicTransit/tree/c86b65a711a21d6a994d0ae3544c9424577c46c5)
+- [MMM-RAIN-MAP](https://github.com/jalibu/MMM-RAIN-MAP/tree/ff84bcedeeb5029c6663b4353d15db26a83201c3)
+- [MMM-Remote-Control](https://github.com/Jopyth/MMM-Remote-Control/tree/bed9a50f7a68f91c30ae618a414853dcf38d68c2)
+- [MMM-RemoteYoutube](https://github.com/DreamyChloe/MMM-RemoteYoutube/tree/53e55af45715c6595a116dfef13c512e3d2c63bd)
+- [MMM-VideoPlayer](https://github.com/asimhsidd/MMM-VideoPlayer/tree/d67235562d2cb27d88ccbbdb589f346defc293ff)

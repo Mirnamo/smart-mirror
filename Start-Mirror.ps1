@@ -11,7 +11,8 @@ function Invoke-MirrorDevice { & $adb -P 5041 -s 127.0.0.1:5587 @args }
 & $adb -P 5041 start-server
 if(!(Get-NetTCPConnection -LocalPort 5587 -State Listen -ErrorAction SilentlyContinue)){
  Write-Host 'Starting MusicPlay. The first boot may take several minutes.'
- Start-Process "$d\emulator\emulator.exe" -ArgumentList '-avd MusicPlay -port 5586 -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -cores 4 -camera-back none -camera-front none' -RedirectStandardOutput "$d/musicboot.log" -RedirectStandardError "$d/musicerr.log"
+ $front=if((& "$d\emulator\emulator.exe" -webcam-list 2>&1 | Out-String) -match 'webcam0'){'webcam0'}else{'none'}
+ Start-Process "$d\emulator\emulator.exe" -ArgumentList "-avd MusicPlay -port 5586 -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -cores 4 -camera-back none -camera-front $front" -RedirectStandardOutput "$d/musicboot.log" -RedirectStandardError "$d/musicerr.log"
 }
 function Test-AndroidReady {
  # Windows PowerShell 5 treats adb's temporary offline stderr as a terminating error.
@@ -25,6 +26,10 @@ for($i=0;$i -lt 90;$i++){
 }
 if($i -eq 90){throw "Android did not start. Check $d\musicerr.log"}
 if((Invoke-MirrorDevice shell getprop ro.boot.qemu.avd_name) -ne 'MusicPlay'){throw 'Check emulator name and port 5587.'}
+Invoke-MirrorDevice reverse tcp:18768 tcp:18768
+if(!(Get-NetTCPConnection -LocalPort 18768 -State Listen -ErrorAction SilentlyContinue)){
+ Start-Process "$d\smai\Scripts\python.exe" -ArgumentList ('"'+$PSScriptRoot+'\SmaiBridge.py"') -WindowStyle Hidden -RedirectStandardError "$d\smai-error.log"
+}
 function Test-MirrorPage {
  Invoke-MirrorDevice shell 'run-as com.termux files/usr/bin/curl -fs --max-time 3 http://localhost:8080/ -o /dev/null'
  return $LASTEXITCODE -eq 0
