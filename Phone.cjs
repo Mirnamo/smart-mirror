@@ -21,7 +21,9 @@ function remoteAddress(){
  const adapter=Object.entries(require("node:os").networkInterfaces()).find(([name])=>name.toLowerCase().includes("tailscale"))
  return adapter?.[1]?.find(n=>n.family==="IPv4")?.address||tailIP
 }
-const notes=require("./Notes.cjs")(base,path.join(process.env.LOCALAPPDATA,"SmartMirror"),remoteAddress)
+let live={},pending
+const ready=from=>live.from===from&&Date.now()-live.time<7000
+const notes=require("./Notes.cjs")(base,path.join(process.env.LOCALAPPDATA,"SmartMirror"),remoteAddress,handleApp)
 const send=(r,status,data={})=>{r.writeHead(status,{'Content-Type':'application/json'});r.end(JSON.stringify(data))}
 function serve(local){
  return http.createServer(async(q,r)=>{
@@ -52,10 +54,23 @@ function serve(local){
    }
    return notes(q,r,local)
  }
+ if(local&&route==="/remote"&&q.method==="POST"){
+   if(!(Number(q.headers["content-length"])<4096))return fail(400)
+   let raw="";q.setEncoding("utf8");for await(const c of q)raw+=c
+   const {from,pages,playing}=JSON.parse(raw)
+   live={from,pages,playing,time:Date.now()}
+   if(!pending||pending.from!==from||pending.expires<Date.now()||!pages.includes(pending.page))return send(r,200)
+   const {id,page,media,action}=pending
+   if(!media)pending=null
+   return send(r,200,{id,page,action,media:!!media})
+ }
  if(local&&route==='/pair' &&q.method==='POST'){
  const page=Number(url.searchParams.get('page'))
  if(![7,8,10,11].includes(page))return fail()
  session={page,key:crypto.randomBytes(20).toString('hex'),end:Date.now()+600000}
+ if(pending?.media&&pending.id===url.searchParams.get("command")&&pending.page===page&&ready(pending.from)&&pending.expires>Date.now()){
+   Object.assign(session,pending.media);pending=null
+ }
  return send(r,200,{url:base+'/#'+session.key,key:session.key})
  }
  const s=session
@@ -73,8 +88,19 @@ function serve(local){
  }
  return fail()
  }
- if(route==='/info')return send(r,200,{page:s.page})
  if(q.method==='POST'&&q.headers.origin!==base)return fail()
+ return await service(q,r,s,url,route,peer,()=>send(r,200))
+ }catch{fail(502)}
+ }).listen(port,local?'127.0.0.1':ip)
+}
+setInterval(()=>{if(session&&Date.now()>session.end)session=null},10000)
+serve(true);serve(false)
+
+
+async function service(q,r,s,url,route,peer,done){
+ const fail=(code=403)=>send(r,code)
+ if(route==='/info')return send(r,200,{page:s.page})
+
  if(s.page===10&&route==='/upload'&&q.method==='POST'){
  const type=q.headers['content-type']
  if(!['video/mp4','video/quicktime','video/webm'].includes(type)||s.busy||!(+q.headers['content-length']<=150*1024*1024))return fail(413)
@@ -85,18 +111,18 @@ function serve(local){
  const video=Buffer.concat(chunks)
  if(video.toString('ascii',4,8)!=='ftyp'&&video.toString('hex',0,4)!=='1a45dfa3')return fail(415)
  s.video=video;s.type=type;s.version=Date.now()
- return send(r,200)
+ return done()
  }finally{s.busy=false}
  }
  if(s.page===11&&route==='/youtube'&&q.method==='POST'){
  const id=url.searchParams.get('id')
  if(!id||!/^[A-Za-z0-9_-]{11}$/.test(id))return fail(400)
- s.youtube=id;delete s.screen;s.version=Date.now();return send(r,200)
+ s.youtube=id;delete s.screen;s.version=Date.now();return done()
  }
  if(s.page===11&&route==='/screen'&&q.method==='POST'){
  const p=Number(url.searchParams.get('port'))
  if(!Number.isInteger(p)||p<1||p>65535||peer===ip)return fail(400)
- delete s.youtube;s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return send(r,200)
+ delete s.youtube;s.screen='http://'+peer+':'+p+'/';s.version=Date.now();return done()
  }
  if(![7,8].includes(s.page))return fail()
  const shopping=s.page===7
@@ -120,9 +146,33 @@ function serve(local){
  }
  const response=await fetch(target,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  send(r,response.ok?200:422)
- }catch{fail(502)}
- }).listen(port,local?'127.0.0.1':ip)
-}
-setInterval(()=>{if(session&&Date.now()>session.end)session=null},10000)
-serve(true);serve(false)
 
+}
+function command(from,page,media){
+ pending={id:crypto.randomUUID(),from,page,media,expires:Date.now()+15000}
+}
+async function handleApp(q,r,device){
+ const {from,to}=device
+ if(q.url==="/app/me")return send(r,200,{from,to,ready:ready(from),playing:ready(from)&&!!live.playing,pages:ready(from)?live.pages:[]})
+ const url=new URL(q.url,"http://localhost")
+ const page=Number(url.searchParams.get("page"))
+ if(q.method==="POST"&&["/app/play","/app/pause"].includes(q.url)){
+   if(!ready(from)||![10,11].includes(live.playing)||pending?.media)return send(r,409)
+   command(from,live.playing);pending.action=q.url.slice(5);return send(r,200)
+ }
+ if(q.method==="POST"&&url.pathname==="/app/show"){
+   if(!ready(from)||!live.pages.includes(page))return send(r,409)
+   command(from,page);return send(r,200)
+ }
+ if(![7,8,10,11].includes(page)||!url.pathname.startsWith("/app/api/"))return send(r,400)
+ const route=url.pathname.slice(8)
+ if(route==="/screen")return send(r,403)
+ const media=[10,11].includes(page)
+ if(media&&route!=="/info"&&(!ready(from)||!live.pages.includes(page)))return send(r,409)
+ const item={page}
+ return service(q,r,item,url,route,null,()=>{
+   if(!ready(from)||!live.pages.includes(page))return send(r,409)
+   command(from,page,item);send(r,200)
+ })
+}
+setInterval(()=>{if(pending&&pending.expires<Date.now())pending=null},3000)

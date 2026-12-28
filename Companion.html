@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e14"><meta name="apple-mobile-web-app-title" content="Mirror">
+<title>Family Mirror</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:620px;background:radial-gradient(ellipse at 80% 0%,#172a3b,transparent 55%),#080e14;color:#f4f7fc;font:16px/1.45 system-ui;padding:max(24px,env(safe-area-inset-top)) 5% 36px;min-height:100vh}
+[hidden]{display:none!important}header{display:flex;align-items:center;justify-content:space-between}small{letter-spacing:2px;color:#afcde7;font-weight:600}h1{font-size:34px;letter-spacing:-1px;margin:20px 0 4px}p{color:#b7c6d6;margin:8px 0 20px}button{font:600 16px system-ui;color:#edf6ff;border:1px solid #fff3;background:linear-gradient(155deg,#ffffff18,#ffffff05);box-shadow:inset 0 1px #fff2;border-radius:18px;min-height:46px;padding:12px;cursor:pointer}button:active{background:#39536a}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+#tiles button{display:grid;justify-items:start;gap:20px;padding:18px;text-align:left;min-height:118px}
+svg{width:30px;height:30px;stroke:#b0dcff;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#state{font-size:13px;color:#9ed5c2}#back{margin:14px 0}iframe{display:block;border:0;width:110%;margin-left:-5%;height:calc(100dvh - 125px);border-radius:18px;background:#081215}
+#forget{background:none;border:0;box-shadow:none;font-size:14px;color:#c6ccdb}#hint{font-size:14px}summary{cursor:pointer;padding:10px 0}
+</style>
+<header><small>FAMILY MIRROR</small><span id="state" role="status">Connecting…</span></header>
+<p id="error" role="alert"></p>
+<section hidden id="home"><h1 id="name"></h1><p id="hint"></p><div class="grid" id="tiles"></div>
+<details><summary>Keep Mirror on your iPhone</summary><p>In Safari, tap Share → Add to Home Screen. If offered, turn off Open as Web App to keep using the same Safari pairing. Keep Tailscale connected.</p></details>
+<button id="forget">Unpair this phone</button></section>
+<button id="back" hidden>‹ All tools</button>
+<section hidden id="controls"><h1>Mirror remote</h1><p id="remoteHint"></p><div id="transport" class="grid" hidden><button id="play">Play</button><button id="pause">Pause</button></div><div id="pages" class="grid"></div><p id="sent" role="status"></p></section>
+<iframe hidden title="Mirror tool"></iframe>
+<script>
+const q=s=>document.querySelector(s),frame=q('iframe'),home=q('#home'),back=q('#back')
+const tools=[
+ ['Shopping',7,'M2 4h3l3 12h11l3-9H6M10 20h.1M18 20h.1'],
+ ['Chores',8,'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 14l3 3 5-6'],
+ ['Notes','notes','M18 13v8H3V5h9M9 15l1-4 9-9 3 3-9 9Z'],
+ ['Video',10,'M3 4h18v16H3ZM10 9l5 3-5 3ZM6 4v16M18 4v16'],
+ ['YouTube',11,'M6 5h12q4 0 4 4v6q0 4-4 4H6q-4 0-4-4V9q0-4 4-4ZM10 9l5 3-5 3Z'],
+ ['Remote','remote','M8 2h8v20H8ZM14 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 14h4m-4 4h4']]
+let profile,busy=false,revoked=false
+function dashboard(){
+ frame.hidden=true;frame.src='about:blank';q('#controls').hidden=back.hidden=true;home.hidden=!profile
+}
+back.onclick=dashboard
+for(const [label,id,path] of tools){
+ const b=document.createElement('button')
+ b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
+ b.append(label)
+ b.onclick=()=>{
+   home.hidden=true;back.hidden=false
+   if(id==='remote'){q('#controls').hidden=false;return}
+   frame.src=id==='notes'?'/app/notes':'/app/phone?page='+id;frame.hidden=false
+ }
+ q('#tiles').append(b)
+}
+async function api(path,data){
+ const r=await fetch('/app/'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(7000)})
+ if(r.status===403){revoked=true;profile=null;dashboard();throw Error('Open Notes on your mirror, choose a recipient and tap Pair companion. Scan the new code in Safari.')}
+ if(!r.ok)throw Error('Check the active mirror profile and try again.')
+ return r.json()
+}
+for(const action of ['play','pause'])q('#'+action).onclick=async()=>{
+ try{await api(action,{});q('#sent').textContent='Requested '+action+'. You may need to tap Play on the mirror first.'}
+ catch(e){q('#sent').textContent=e.message}
+}
+const labels=['Home','Weather','Subway','Bus','Rain radar','Timer','Prayer times','Shopping','Chores',null,'Video','YouTube']
+async function sync(){
+ if(busy||revoked)return
+ busy=true
+ try{
+ const code=location.hash.slice(1)
+ if(code){await api('claim',{code});history.replaceState(null,'','/app')}
+ const user=await api('me')
+ if(!profile){profile=user.from;dashboard()}
+ q('#name').textContent='Hi, '+user.from
+ q('#state').textContent='Connected'
+ q('#error').textContent=''
+ q('#hint').textContent='Notes to '+user.to+' · '+(user.ready?'Mirror ready':'Open your dashboard for media and remote controls.')
+ q('#remoteHint').textContent=user.ready?'Choose a page to show on your mirror.':'Open your profile on the mirror and close any dialogs.'
+ q('#transport').hidden=!user.playing
+ const pages=q('#pages')
+ if(pages.dataset.ids!==String(user.pages)){
+ pages.dataset.ids=String(user.pages);pages.replaceChildren()
+ for(const id of user.pages){
+  const b=document.createElement('button');b.textContent=labels[id]
+  b.onclick=async()=>{try{await api('show?page='+id,{});q('#sent').textContent=labels[id]+' requested.'}catch(e){q('#sent').textContent=e.message}}
+  pages.append(b)
+ }
+ }
+ }catch(e){q('#state').textContent=revoked?'Not paired':'Reconnecting…';q('#error').textContent=revoked?e.message:'Check Tailscale and the laptop. Retrying automatically.'}
+ finally{busy=false}
+}
+q('#forget').onclick=async()=>{if(confirm('Unpair this phone?')){try{await api('disconnect',{});location.reload()}catch(e){q('#error').textContent=e.message}}}
+sync();setInterval(sync,5000);window.addEventListener('pageshow',sync)
+</script></html>

@@ -51,7 +51,17 @@ Use the pinned repositories below in addons/suite, with addons/configured.js fro
 - [MMM-RemoteYoutube](https://github.com/DreamyChloe/MMM-RemoteYoutube/tree/53e55af45715c6595a116dfef13c512e3d2c63bd)
 - [MMM-VideoPlayer](https://github.com/asimhsidd/MMM-VideoPlayer/tree/d67235562d2cb27d88ccbbdb589f346defc293ff)
 
-## Phone controls
+## Family Mirror companion
+
+Start the mirror and connect both devices to the same private Tailscale network. On the mirror select your profile, tap the pencil icon, choose the person to receive your notes and tap **Pair companion**. Scan the invitation in regular Safari within five minutes. Check the profile name and recipient before saving the page. Use Share → Add to Home Screen as a Safari shortcut. If offered, switch off Open as Web App to keep the same Safari storage. Pair each partner separately from their own mirror profile.
+
+The one-use invitation is replaced with a persistent HttpOnly cookie and the browser removes the invitation from the address. Reopening the saved /app page renews the cookie. Clearing site data, switching browser storage, losing the host data file, pairing a replacement for the same sender and recipient, or revoking access requires another scan. Use Unpair this phone on the phone or Unpair phones in mirror Notes. Access to the physical mirror is trusted. Keep invitation codes private.
+
+Shopping and Chores use the household lists on Android. Notes sends text and drawings to the chosen recipient through the existing queue. For Video, YouTube and Remote, open the paired profile on the mirror and close overlays. Page commands and media are scoped to that profile and enabled pages. Play and pause require a loaded video, and a first play gesture on the mirror may be required. Admin controls and profile switching are excluded. Active media sessions remain temporary. The saved browser pairing is independent of these sessions.
+
+Keep the laptop awake, the mirror service running and Tailscale connected. After a computer reboot use Start-Mirror.cmd. The companion refreshes the connection every five seconds. Phone.cjs and Notes.cjs serve Companion.html, Phone.html and Notes.html on private TCP 18770. Do not publish the device database or enable public forwarding.
+
+## Temporary phone controls
 
 Start-Mirror.ps1 runs Start-Phone.ps1. It starts Phone.cjs with Node.js on the Windows host and uses three ADB tunnels. Phone.html is the mobile editor. Only the pairing service needs inbound TCP 18769. Restrict Windows Firewall to the intended adapter, local IPv4 address, Node executable and home subnet. If DHCP changes the laptop address, restart the phone service and update the rule. Use trusted Wi-Fi only. The service uses ordinary HTTP and the QR code is a temporary access key. Do not share screenshots containing a live code.
 
@@ -65,6 +75,6 @@ Optional screen sharing uses a picture-only receiver. Scan the code on the mirro
 
 ## Phone notes
 
-Open the pencil button on the sender's profile. Select the recipient. Use Pair phone · Away with Tailscale connected on both devices, or Home Wi-Fi on a trusted local network. Scan within five minutes in regular Safari, then bookmark the page after the sender and recipient appear. The private link uses Tailscale Serve TCP 18770 to forward only the Notes service on laptop loopback. It does not use Funnel or public port forwarding. Keep the host awake with the phone service running. The dashboard checks for queued notes every five seconds when visible.
+Open the pencil button on the sender's profile. Select the recipient. Under Notes only, use Pair phone · Away with Tailscale connected on both devices, or Home Wi-Fi on a trusted local network. Scan within five minutes in regular Safari, then bookmark the page after the sender and recipient appear. The private link uses Tailscale Serve TCP 18770 to forward the Notes and companion service on laptop loopback. It does not use Funnel or public port forwarding. Keep the host awake with the phone service running. The dashboard checks for queued notes every five seconds when visible.
 
 Each invitation can be claimed once. A paired browser can send drawings and text to the selected recipient for 90 days. A new pairing replaces the previous one for that sender, recipient and connection type. Pair the opposite direction separately. Unpair phones revokes all send access for the current sender. Pairing does not give the phone access to inbox history. Treat access to the physical mirror as trusted because profiles can be selected manually. Pending notes and hashed device tokens stay in the laptop's local SmartMirror data folder. Do not publish phone-notes.json or QR screenshots.

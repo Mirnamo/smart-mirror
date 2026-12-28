@@ -10,9 +10,11 @@ body{margin:0 auto;max-width:680px;padding:6vh 5%;background:#070d12;color:#f1f7
 <button id="send">Leave note</button><p>Bookmark this page in Safari after pairing. Your mirror will pick up queued notes when it reconnects.</p></main>
 <script>
 const q=s=>document.querySelector(s),statusLine=q('#status'),canvas=q('canvas'),ctx=canvas.getContext('2d')
+const companion=location.pathname==='/app/notes'
+if(companion){q('small').hidden=true;document.body.style.paddingTop='0';q('main p:last-child').textContent='Queued notes appear when the mirror reconnects.'}
 let key=localStorage.getItem('mirror.notes'),ink,active=null,lines=[]
 async function api(action,data={}){
- const r=await fetch('/notes/'+action,{method:'POST',headers:{'X-Notes':key||'','Content-Type':'application/json'},body:JSON.stringify(data)})
+ const r=await fetch((companion?'/app/notes/':'/notes/')+action,{method:'POST',headers:{'X-Notes':companion?'':key||'','Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error(r.status===403?'Scan a new code from Notes on your mirror.':r.status===429?'Delivery queue full. Open the mirror and check storage.':'Could not send. Check the connection and try again.')
  return r.json()
 }

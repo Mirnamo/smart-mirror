@@ -6,9 +6,13 @@ body{margin:7vh auto;padding:0 5%;max-width:540px;background:#081215;color:#edfa
 <small>FAMILY MIRROR</small><h1 id="title">Connecting…</h1><main></main><p id="msg"></p>
 <script>
 const key=location.hash.slice(1),main=document.querySelector('main'),msg=document.querySelector('#msg')
+const companion=location.pathname==='/app/phone'
+const selected=new URLSearchParams(location.search).get('page')
+if(companion){document.querySelector('small').hidden=true;document.body.style.marginTop='0'}
 async function api(path,data){
+ if(companion)path='/app/api'+path+(path.includes('?')?'&':'?')+'page='+selected
  const r=await fetch(path,{method:data?'POST':'GET',headers:{'X-Pair':key},body:data instanceof File?data:JSON.stringify(data)})
- if(!r.ok)throw Error(r.status===403?'Scan a fresh code on the mirror.':r.status===413?'Choose a video under 150 MB.':'Could not sync. Check the mirror and try again.')
+ if(!r.ok)throw Error(r.status===409?'Open your profile on the mirror and enable this page.':r.status===403?'Scan a fresh code on the mirror.':r.status===413?'Choose a video under 150 MB.':'Could not sync. Check the mirror and try again.')
  return r.json()
 }
 function youtubeId(value){
@@ -34,6 +38,7 @@ run(async()=>{
  }
  if(page===11){
  main.innerHTML='<p>In YouTube, tap <b>Share → Copy link</b>. Pause the video on your phone, then paste below.</p><form><input type="url" required placeholder="Paste YouTube link" aria-label="YouTube link"><button>Send</button></form><details><summary>Screen sharing · phone audio only</summary><p>1. On trusted Wi-Fi, start a broadcast in <a href="https://apps.apple.com/us/app/http-screen-mirror/id1581565640" target="_blank" rel="noreferrer">Http Screen Mirror for iPhone</a>. Other devices on this network may see your screen. Silence notifications first.</p><p>2. Return here and enter the port or paste the HTTP address shown in the app. If there is no port, use 80. Your phone address is detected automatically.</p><input type=text autocapitalize="none" autocomplete="off" placeholder="Port or HTTP address"><p><button>Show screen</button></p><p>3. Open YouTube. Audio stays on your phone. Stop the broadcast in iOS when done.</p></details>'
+ if(companion)main.querySelector('details').hidden=true
  main.querySelector('form').onsubmit=e=>{
  e.preventDefault()
  run(async()=>{
@@ -74,9 +79,9 @@ run(async()=>{
  }
  list.append(row)
  }
- msg.textContent='Synced • Keep this mirror page open.'
+ msg.textContent=companion?'Synced with your household':'Synced • Keep this mirror page open.'
  }
  main.querySelector('form').onsubmit=e=>{e.preventDefault();run(async()=>{await api('/add',{text:input.value});input.value='';await refresh()})}
- await refresh();setInterval(()=>run(refresh),6000)
+ setInterval(()=>run(refresh),6000);await refresh()
 })
 </script>

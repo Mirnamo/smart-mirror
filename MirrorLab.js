@@ -482,6 +482,34 @@ Module.register("MirrorLab", {
       currentPair=null;phone.hidden=true;phone.replaceChildren()
     }
     window.addEventListener("pagehide",disconnect)
+    let mediaCommand=null,remoteBusy=false,lastCommand=""
+    async function checkRemote(){
+      if(remoteBusy||document.hidden||!root.isConnected)return
+      remoteBusy=true
+      const unlocked=()=>cover.hidden&&settings.hidden&&el(".stTools").hidden&&lab.hidden&&el(".inkApp").hidden&&picker.hidden&&this.active!=="Guest"
+      const from=unlocked()?this.active:null
+      const pages=from?[0,1,2,3,4,5,6,7,8,10,11].filter(allowed):[]
+      try{
+        const player=phone.querySelector("video,iframe[title]")
+        const playing=player?this.lastPage:null
+        const result=await bridge("remote",{method:"POST",body:JSON.stringify({from,pages,playing}),signal:AbortSignal.timeout(4000)})
+        const cmd=await result.json()
+        if(!cmd.id||cmd.id===lastCommand||!unlocked()||this.active!==from||!pages.includes(cmd.page))return
+        lastCommand=cmd.id
+        if(cmd.action){
+          if(!player?.isConnected||this.lastPage!==cmd.page)return
+          if(player.tagName==="VIDEO"){
+            if(cmd.action==="pause")player.pause()
+            else await player.play()
+          }else player.contentWindow.postMessage(JSON.stringify({event:"command",func:cmd.action==="play"?"playVideo":"pauseVideo",args:[]}),"https://www.youtube.com")
+          return
+        }
+        if(cmd.media)mediaCommand={id:cmd.id,page:cmd.page}
+        if(cmd.page===this.lastPage){showMenu(false);if(cmd.media)pair(cmd.page)}
+        else go(cmd.page)
+      }catch{}finally{remoteBusy=false}
+    }
+    const remoteTimer=setInterval(checkRemote,1800)
     async function pair(i){
       disconnect()
       if(![7,8,10,11].includes(i)||!cover.hidden)return
@@ -492,7 +520,9 @@ Module.register("MirrorLab", {
       refresh.textContent="New code";refresh.onclick=()=>pair(i)
       note.textContent="Connecting…";copy.append(title,note,refresh);phone.append(image,copy)
       try{
-        const info=await (await bridge("pair?page="+i,{method:"POST"})).json()
+        const extraQuery=mediaCommand?.page===i?"&command="+encodeURIComponent(mediaCommand.id):""
+        mediaCommand=null
+        const info=await (await bridge("pair?page="+i+extraQuery,{method:"POST"})).json()
         if(epoch!==generation)return
         if(!info.key)throw Error()
         currentPair=info.key
@@ -521,7 +551,7 @@ Module.register("MirrorLab", {
               media.allow="encrypted-media; fullscreen; picture-in-picture"
               media.allowFullscreen=true
               media.referrerPolicy="strict-origin-when-cross-origin"
-              media.src="https://www.youtube.com/embed/"+status.youtube+"?playsinline=1"
+              media.src="https://www.youtube.com/embed/"+status.youtube+"?playsinline=1&enablejsapi=1&origin="+encodeURIComponent(location.origin)
               link(copy,"Open in YouTube on this emulator ↗","https://www.youtube.com/watch?v="+status.youtube)
             }else{
               media.sandbox="allow-scripts";media.referrerPolicy="no-referrer";media.src=status.screen
@@ -643,7 +673,7 @@ Module.register("MirrorLab", {
     pageWatch.observe(cover,{attributes:true,attributeFilter:["hidden"]})
     resetPage()
     this.disposeStudio=()=>{
-      notes.dispose();pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
+      clearInterval(remoteTimer);notes.dispose();pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
       document.removeEventListener("touchstart",begin);document.removeEventListener("touchend",finish)
       if(voiceActive)voice("stop")
     }
@@ -1014,7 +1044,8 @@ function createMirrorNotes(root, current, members, glass) {
     <div class="inkApp" hidden><section>
       <div class="inkRow"><strong>Mirror notes</strong></div>
       <div class="inkRow"><label>To　<select aria-label="Recipient"></select></label><small class="sender"></small></div>
-      <div class="inkRow"><button class="pairAway">Pair phone · Away</button><button class="pairHome">Home Wi-Fi</button><button class="revokeNotes">Unpair phones</button></div>
+      <div class="inkRow"><button class="primary companion">Pair companion</button><button class="revokeNotes">Unpair phones</button></div>
+      <details><summary>Notes only</summary><div class="inkRow"><button class="pairAway">Pair phone · Away</button><button class="pairHome">Home Wi-Fi</button></div></details>
       <div class="pairNotes" hidden><img alt="One-time phone pairing code" style="max-width:230px;margin:auto;aspect-ratio:1;image-rendering:pixelated"><p></p></div>
       <canvas width="1000" height="500" aria-label="Draw a message"></canvas>
       <div class="inkRow colors"></div>
@@ -1121,26 +1152,27 @@ function createMirrorNotes(root, current, members, glass) {
     if(!r.ok)throw Error(r.status===503?"Sign into Tailscale on the laptop and phone, then try Pair phone · Away again.":"Notes service unavailable.")
     return r.json()
   }
-  async function pairPhone(away){
+  async function pairPhone(away,full=false){
     if(owner!==current()||!to.value)return
     hideCode()
     const id=serial,recipient=to.value
     status.textContent="Creating a one-time code…"
     try{
-      const {url}=await noteAPI(away?"pair?away=1":"pair",{from:owner,to:recipient,away})
+      const {url}=await noteAPI(away?"pair?away=1":"pair",{from:owner,to:recipient,away,full})
       if(id!==serial||app.hidden)return
       const qr=window.qrcode(0,"M");qr.addData(url);qr.make()
       pairing.querySelector("img").src=qr.createDataURL(7)
-      pairing.querySelector("p").textContent=owner+" → "+recipient+" · Scan once within 5 minutes. Bookmark the page after it opens. Pairing lasts 90 days."
+      pairing.querySelector("p").textContent=full?owner+" · Scan in Safari within 5 minutes. This pairs a phone for lists, media, controls and notes to "+recipient+". Keep this code private.":owner+" → "+recipient+" · Scan once within 5 minutes. Bookmark the page after it opens. Pairing lasts 90 days."
       pairing.hidden=false;status.textContent=""
       expiry=setTimeout(hideCode,300000)
     }catch(e){if(id===serial)status.textContent=e.message}
   }
+  q(".companion").onclick=()=>pairPhone(true,true)
   q(".pairAway").onclick=()=>pairPhone(true)
   q(".pairHome").onclick=()=>pairPhone(false)
   to.addEventListener("change",hideCode)
   q(".revokeNotes").onclick=async()=>{
-    if(!confirm("Unpair all phones sending as "+owner+"?"))return
+    if(!confirm("Revoke companion and Notes access for "+owner+"?"))return
     hideCode()
     try{await noteAPI("revoke",{from:owner});status.textContent="Phones unpaired."}
     catch(e){status.textContent=e.message}
