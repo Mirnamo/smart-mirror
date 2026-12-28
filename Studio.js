@@ -186,6 +186,26 @@ window.mirrorStudio = function(root,settings,current) {
     .MMM-Chores li input[type=checkbox] {flex:none;width:24px;height:24px;transform:none;margin:0!important;accent-color:#9bd7ca;cursor:pointer;color-scheme:dark}
     @media(max-width:490px){.MMM-Chores .module-content ul.normal:has(input[type=checkbox]) {grid-template-columns:1fr}}
     #mirrorWelcome .phoneCard a {color:#aff1e0;display:block;padding:9px 0}
+    body[data-mirror-page="11"] #mirrorWelcome .phoneCard:not([hidden]) {
+      background:#000;border:0;border-radius:0;padding:0;box-sizing:border-box;gap:14px;
+    }
+    body[data-mirror-page="11"] #mirrorWelcome .phoneCard strong {color:#fff}
+    body[data-mirror-page="11"] #mirrorWelcome .phoneCard :is(p,a) {color:#b9b9be}
+    body[data-mirror-page="11"] #mirrorWelcome .phoneCard button {
+      color:#eee;background:#151515;border:1px solid #414141;box-shadow:none;min-height:44px;
+    }
+    body[data-mirror-page="11"] #mirrorWelcome .phoneCard:has(iframe[title]) {
+      left:0;right:0;gap:8px;max-height:calc(100vh - 110px);flex-direction:column;flex-wrap:nowrap;
+    }
+    #mirrorWelcome .phoneCard iframe[title] {
+      order:-1;flex:none;aspect-ratio:16/9;height:auto;max-height:calc(100vh - 185px);
+    }
+    #mirrorWelcome .phoneCard:has(iframe[title]) div {
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      width:90%;font-size:clamp(14px,2.4vw,17px);padding:4px 0 12px;
+    }
+    #mirrorWelcome .phoneCard:has(iframe[title]) :is(strong,p) {display:none}
+    #mirrorWelcome .phoneCard:has(iframe[title]) a {order:-1;text-decoration:none}
     .MMM-NeedList .mmm-needlist-wrapper {width:100%!important;max-width:none!important}
     .MMM-NeedList .mmm-needlist-header {display:none}
     .MMM-NeedList ul.mmm-needlist-items {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:0;margin:0;list-style:none}
