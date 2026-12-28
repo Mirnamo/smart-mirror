@@ -143,6 +143,43 @@ window.mirrorStudio = function(root,settings,current) {
   tools.hidden=true
   const skin=make("style",root)
   make("style",root,`
+    #mirrorWelcome .pageTabs {position:absolute;top:38px;left:5%;width:90%;display:flex;justify-content:center;gap:5px}
+    #mirrorWelcome .pageTabs button {min-height:44px;flex:1;max-width:135px;padding:0 2px;font-size:clamp(13px,2.6vw,17px);background:#091315}
+    #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
+    #mirrorWelcome .stBoard .stGrid {top:100px}
+    #mirrorWelcome .cityWeather {position:absolute;right:5%;top:112px;width:39%;font-size:18px;padding:14px;border-radius:20px}
+    #mirrorWelcome .stBoard:not([hidden])~.cityWeather, #mirrorWelcome .hourStrip {display:none}
+    body[data-mirror-page]:not([data-mirror-page="0"]) #mirrorWelcome :is(.musicDock,.stBoard,.cityWeather,.inkNote) {display:none!important}
+    body[data-mirror-page="1"] #mirrorWelcome .hourStrip {position:absolute;top:104px;left:5%;width:90%;display:flex;justify-content:space-around;white-space:pre-line;color:#bdebe1;font:500 clamp(13px,3vw,19px)/1.6 sans-serif}
+    body[data-mirror-page="0"] .region.top.left {margin-top:52px}
+    body[data-mirror-page="0"] .region.top.center {display:none}
+    body[data-mirror-page]:not([data-mirror-page="0"]) .region.top.center {
+      position:fixed;inset:108px 5vw 4vh;transform:none;width:auto;overflow:auto;pointer-events:auto;scrollbar-width:thin
+    }
+    body[data-mirror-page="1"] .region.top.center {top:184px!important}
+    .region.top.center .container {width:100%}
+    .region.top.center .module {width:100%;text-align:left}
+    .region.top.center .module header {color:#bceee3;letter-spacing:2px;padding-bottom:10px}
+    .MMM-OneCallWeather table {margin:auto;width:100%;font:clamp(14px,3vw,23px)/1.4 sans-serif}
+    .MMM-OneCallWeather td.current {text-align:center;padding:4px 0}
+    .MMM-OneCallWeather td.current .light {display:flex;align-items:center;justify-content:center;gap:16px}
+    .MMM-OneCallWeather .current img.weathericon {transform:none!important;float:none!important}
+    .MMM-OneCallWeather td.current .medium::after {content:" km/h";font-size:16px}
+    .MMM-OneCallWeather td.current .dimmed {color:#bfd2d0}
+    .MMM-OneCallWeather td.current .dimmed .dimmed::after {content:var(--humidity)}
+    .MMM-OneCallWeather tr.colored td {padding:clamp(6px,1.2vh,18px) 0;border-top:1px solid #ffffff29;vertical-align:middle}
+    .MMM-OneCallWeather tr.colored .max-temp {color:#ffdbac}
+    .MMM-OneCallWeather tr.colored .min-temp {color:#acdfff}
+    .MMM-OneCallWeather tr.colored .rain {color:#a2cfcb;font-size:.8em}
+    .MMM-OneCallWeather tr.colored td:nth-child(6){color:#d4e2e1!important}
+    .MMM-OneCallWeather tr.colored td:nth-child(6)::after{content:" km/h";font-size:.66em}
+    .MMM-OneCallWeather tr.colored td:nth-child(5) img {position:static!important;margin:0!important;max-width:34px}
+    .region.top.center :is(.alert-item,.mta-alert){margin:0 0 15px;padding:16px;border-radius:14px;background:#0e191c;border:1px solid #284144}
+    .region.top.center :is(.alert-description,.mta-alert-description){font:17px/1.45 sans-serif;color:#bac9cb;white-space:normal}
+    .region.top.center :is(.alert-title,.mta-alert-header){font:600 20px/1.35 sans-serif;color:#fff}
+    .module.MMM-SeasonalBorders {position:fixed;inset:0;z-index:1100;pointer-events:none}
+  `)
+  make("style",root,`
     #mirrorWelcome .stBoard {position:absolute;inset:0;background:black;overflow:hidden;color:var(--text)}
     #mirrorWelcome .stBoard:before,#mirrorWelcome .cover:before {content:"";position:absolute;inset:0;background:var(--wall);background-size:cover;background-position:center;pointer-events:none;z-index:-1}
     #mirrorWelcome .stBoard,#mirrorWelcome .cover {isolation:isolate}
@@ -345,7 +382,7 @@ window.mirrorStudio = function(root,settings,current) {
     const now=new Date()
     switch(name){
       case "Clock":return now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:!p.fullDay})+"\n"+now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})
-      case "Weather":return document.querySelector(".module.weather .bright")?.textContent.trim()||document.querySelector(".module.weather .module-content")?.innerText.trim()||"Loading weather…"
+      case "Weather":return root.dataset.forecast||"View forecast"
       case "Compliment":return document.querySelector(".module.compliments .module-content")?.innerText.trim()||"Welcome, "+current()
       case "News":return document.querySelector(".module.newsfeed .module-content")?.innerText.trim()||"Waiting for headlines"
       case "Fitness":return list(name).filter(x=>x.when===date()).reduce((a,x)=>a+x.minutes,0)+" min today"
@@ -364,7 +401,7 @@ window.mirrorStudio = function(root,settings,current) {
     deck.replaceChildren()
     order.forEach((name,i)=>{
       if(visible[name]&&!p[visible[name]])return
-      const b=button(deck,"",()=>open(name))
+      const b=button(deck,"",()=>name==="Weather"?root.dispatchEvent(new Event("mirror-weather")):open(name))
       b.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
       make("span",b,name)
       const value=content(name)

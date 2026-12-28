@@ -25,3 +25,5 @@ The Windows scripts expect %LOCALAPPDATA%\SmartMirror with an existing MusicPlay
 ## Privacy
 
 The public defaults are examples. Keep personal configuration, biometric data, browser storage, app accounts, device images and signing keys private. Manual profile selection means the dashboard is unsuitable for protecting confidential data. Camera emulation is disabled in the launcher.
+
+[Pages, seasonal borders, weather and transit setup](Modules.md)

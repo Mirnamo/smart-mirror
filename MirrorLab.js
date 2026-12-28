@@ -17,6 +17,9 @@ Module.register("MirrorLab", {
     this.sequence = 0
   },
   notificationReceived(event, payload) {
+    if(event==="NEW_PAGE")this.pageChanged?.(payload)
+    if(event==="MIRROR_FORECAST"){this.forecast=payload;this.paintForecast?.()}
+    if(event==="MIRROR_WEATHER_ERROR"&&!this.forecast)this.paintForecast?.(true)
     if (event === "MIRROR_PERSON_DETECTED") {
       clearTimeout(this.departure)
       this.departure = null
@@ -325,7 +328,51 @@ Module.register("MirrorLab", {
     el("nav").insertBefore(gear,logout)
     this.disposeStudio?.()
     const studio=window.mirrorStudio(root,settings,()=>this.active)
-    this.disposeStudio=studio.dispose
+    const tabs=document.createElement("div")
+    tabs.className="pageTabs"
+    const summary=document.createElement("button")
+    summary.className="cityWeather"
+    summary.textContent="New York City · Weather"
+    const hours=document.createElement("div")
+    hours.className="hourStrip"
+    const go=i=>this.sendNotification("PAGE_SELECT",i)
+    summary.onclick=()=>go(1)
+    root.addEventListener("mirror-weather",()=>go(1))
+    for(const [i,title] of ["Home","Weather","Subway","Bus"].entries()){
+      const b=document.createElement("button")
+      b.textContent=title
+      b.onclick=()=>go(i)
+      tabs.append(b)
+    }
+    cover.before(tabs,summary,hours)
+    this.paintForecast=error=>{
+      if(error){summary.textContent="Forecast unavailable · retrying";return}
+      if(!this.forecast)return
+      const {current:c,hours:rows}=this.forecast
+      const value=Math.round(c.temp)+"°C · Feels "+Math.round(c.feels_like)+"° · "+c.humidity+"% humidity"
+      root.dataset.forecast=value
+      document.body.style.setProperty("--humidity",JSON.stringify(" · Humidity "+c.humidity+"%"))
+      summary.textContent=value
+      hours.replaceChildren()
+      for(const h of rows){
+        const item=document.createElement("div")
+        item.textContent=new Date(h.dt*1000).toLocaleTimeString("en-US",{hour:"numeric"})+"\n"+Math.round(h.temp)+"°"
+        hours.append(item)
+      }
+    }
+    this.paintForecast()
+    this.pageChanged=i=>{
+      document.body.dataset.mirrorPage=String(i)
+      document.querySelector(".region.top.center")?.scrollTo(0,0)
+      Array.from(tabs.children).forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)))
+    }
+    this.pageChanged(0)
+    const resetPage=()=>{
+      if(!cover.hidden&&document.body.dataset.mirrorPage!=="0")go(0)
+    }
+    const pageWatch=new MutationObserver(resetPage)
+    pageWatch.observe(cover,{attributes:true,attributeFilter:["hidden"]})
+    this.disposeStudio=()=>{pageWatch.disconnect();studio.dispose()}
     const applyPreferences = () => {
       prefs={...defaults}
       try { Object.assign(prefs,JSON.parse(localStorage.getItem(prefKey(this.active)))) } catch {}
@@ -346,6 +393,7 @@ Module.register("MirrorLab", {
         m.updateDom(0)
       })
       studio.apply(prefs)
+      summary.hidden=!prefs.weather
     }
     const fill = values => {
       studio.fill(values)
