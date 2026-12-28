@@ -147,9 +147,9 @@ window.mirrorStudio = function(root,settings,current) {
   const skin=make("style",root)
   make("style",root,`
     .module.MMM-Modulebar,body.atWelcome .suiteMenu,body.atWelcome .manageList {display:none!important}
-    #mirrorWelcome .suiteMenu {position:absolute;inset:95px 5% auto;max-height:68vh;overflow:auto;pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#091315;padding:16px;border:1px solid #395457;border-radius:18px;z-index:3}
+    #mirrorWelcome .suiteMenu {position:absolute;top:95px;left:50%;transform:translateX(-50%);width:min(88vw,366px);box-sizing:border-box;max-height:68vh;overflow:auto;pointer-events:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:linear-gradient(140deg,#20252eea,#090c10f5);backdrop-filter:blur(20px);padding:16px;border:1px solid #ffffff35;border-radius:28px;box-shadow:inset 0 1px #fff2,0 12px 42px #000a;z-index:3}
     #mirrorWelcome .suiteMenu[hidden],#mirrorWelcome .suiteMenu button[hidden]{display:none!important}
-    #mirrorWelcome .suiteMenu a,#mirrorWelcome .manageList {color:var(--tone,#beece5);font:18px/48px sans-serif;text-align:center}
+    #mirrorWelcome .manageList {color:var(--tone,#beece5);font:18px/48px sans-serif;text-align:center}
     #mirrorWelcome .manageList {position:absolute;top:92px;left:10%;width:80%;pointer-events:auto}
     body[data-mirror-page="9"] .region.top.center {top:150px!important}
     .region.top.center .MMM-Meteo .MET {width:100%;max-width:820px;margin:auto;text-align:center;gap:22px;font-size:clamp(18px,3vw,26px)}
@@ -241,11 +241,14 @@ window.mirrorStudio = function(root,settings,current) {
     #mirrorWelcome .pageTabs button[aria-pressed=true] {background:var(--tone,#beece5);color:#071212}
     #mirrorWelcome .glassRail {position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.15vw,12px);width:min(96%,660px);padding:7px;box-sizing:border-box;border-radius:26px;background:linear-gradient(125deg,#fff1,#8295b00d);border:1px solid #ffffff24;box-shadow:inset 0 1px #ffffff18,0 6px 20px #0004;backdrop-filter:blur(16px)}
     #mirrorWelcome .glassRail .pageTabs {display:contents}
-    #mirrorWelcome .glassRail button.glassKey,#mirrorWelcome button.motionKey {position:static;display:grid;place-items:center;min-width:0;min-height:46px;height:clamp(46px,7vw,58px);flex:1;max-width:86px;padding:0;border-radius:18px;color:#e6edf6;border:1px solid #ffffff36;background:linear-gradient(150deg,#ffffff24,#ffffff08 60%,#ffffff12);box-shadow:inset 0 1px 1px #ffffff33,0 3px 6px #0004;transition:background-color .22s,color .22s,scale .18s}
+    #mirrorWelcome .suiteMenu .glassKey,#mirrorWelcome .glassRail button.glassKey,#mirrorWelcome button.motionKey {position:static;display:grid;place-items:center;min-width:0;min-height:46px;height:clamp(46px,7vw,58px);flex:1;max-width:86px;padding:0;border-radius:18px;color:#e6edf6;border:1px solid #ffffff36;background:linear-gradient(150deg,#ffffff24,#ffffff08 60%,#ffffff12);box-shadow:inset 0 1px 1px #ffffff33,0 3px 6px #0004;transition:background-color .22s,color .22s,scale .18s}
     #mirrorWelcome > button.motionKey {position:absolute;left:50%;top:6px;transform:translateX(-50%);width:52px}
-    #mirrorWelcome button.glassKey svg {width:clamp(21px,3.6vw,29px);height:auto;margin:0;pointer-events:none;filter:drop-shadow(0 1px 2px #0004)}
-    #mirrorWelcome .glassRail .glassKey:is([aria-pressed=true],[aria-expanded=true]),#mirrorWelcome button.motionKey[aria-pressed=true] {background-color:#a9d9ff;color:#0b2034;border-color:#eaf7ff;box-shadow:inset 0 2px 3px #fffc,0 0 14px #9ed4ff38}
-    #mirrorWelcome .glassRail button.glassKey:active {scale:.93}
+    #mirrorWelcome .glassKey svg {width:clamp(21px,3.6vw,29px);height:auto;margin:0;pointer-events:none;filter:drop-shadow(0 1px 2px #0004)}
+    #mirrorWelcome .suiteMenu .glassKey[aria-pressed=true],#mirrorWelcome .glassRail .glassKey:is([aria-pressed=true],[aria-expanded=true]),#mirrorWelcome button.motionKey[aria-pressed=true] {background-color:#a9d9ff;color:#0b2034;border-color:#eaf7ff;box-shadow:inset 0 2px 3px #fffc,0 0 14px #9ed4ff38}
+    #mirrorWelcome .suiteMenu .glassKey {width:100%;max-width:none;height:clamp(60px,10vh,84px);box-sizing:border-box;cursor:pointer}
+    #mirrorWelcome .suiteMenu .glassKey svg {width:clamp(26px,5vw,33px)}
+    #mirrorWelcome .suiteMenu .glassKey:focus-visible {outline:2px solid white;outline-offset:2px}
+    #mirrorWelcome .suiteMenu .glassKey:active,#mirrorWelcome .glassRail button.glassKey:active {scale:.93}
     #mirrorWelcome .glassRail button:focus-visible {outline:2px solid white;outline-offset:2px}
     @media(prefers-reduced-motion:no-preference){#mirrorWelcome .suiteMenu:not([hidden]){animation:mirrorMenuIn .2s ease-out}}
     @keyframes mirrorMenuIn {from{opacity:0;translate:0 -7px}to{opacity:1;translate:0 0}}

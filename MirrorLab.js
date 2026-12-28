@@ -260,6 +260,19 @@ Module.register("MirrorLab", {
       Menu:'M3 5h18M3 12h18M3 19h18',
       Mic:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v3m-4 0h8',
       Camera:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+      radar:'M19 9a8 8 0 1 1-5-5M15 13a4 4 0 1 1-4-4M11 13 21 3M11 13h.1',
+      timer:'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM9 2h6M12 2v4M18 8l2-2M12 14l3-4',
+      prayer:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM17 2l1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2Z',
+      needs:'M2 4h3l3 12h11l3-9H6M11 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0ZM19 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+      chores:'M9 5H6Q4 5 4 7v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6',
+      gcal:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1m4 0h2m-7 3h1m4 0h2',
+      video:'M3 4h18v16H3ZM10 9l5 3-5 3ZM6 4v16M18 4v16M3 9h3m12 0h3M3 15h3m12 0h3',
+      youtube:'M6 5h12q4 0 4 4v6q0 4-4 4H6q-4 0-4-4V9q0-4 4-4ZM10 9l5 3-5 3Z',
+      transit:'M3 5h12M3 10h8M3 15h5M21 15a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM15 12v3l2 1',
+      commute:'M3 17v-5l3-7h12l3 7v5H3ZM4 11h16M6 14h2m8 0h2M5 17v3m14-3v3',
+      notion:'M4 3h16v18H4ZM9 17V7l6 10V7',
+      appliances:'M3 11l9-8 9 8M5 10v11h14V10M10 13v3m4-3v3M9 16h6q0 3-3 3t-3-3',
+      remote:'M9 3h6q2 0 2 2v14q0 2-2 2H9q-2 0-2-2V5q0-2 2-2ZM14.5 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM10 15h.1m3.8 0h.1M10 18h.1m3.8 0h.1',
       Retry:'M4 10a8 8 0 1 1 1 7M4 4v6h6'
     }
     function glass(b,key,label){
@@ -410,7 +423,7 @@ Module.register("MirrorLab", {
     MM.getModules().withClass("MMM-Modulebar").enumerate(m=>{bar=m})
     const pageButtons=["Home","Weather","Subway","Bus",...extra].map((title,i)=>{
       const b=bar?.createButton(bar,i,{mirrorPage:i,title})||document.createElement("button")
-      if(i<4)glass(b,title,title);else b.textContent=title
+      glass(b,i<4?title:ids[i],title)
       if(!bar)b.onclick=()=>go(i)
       ;(i<4?tabs:menu).append(b)
       return b
@@ -419,7 +432,7 @@ Module.register("MirrorLab", {
     const link=(target,label,url)=>{
       const a=document.createElement("a");a.href=url;a.textContent=label;a.target="_blank";a.rel="noopener";target.append(a);return a
     }
-    link(menu,"Remote control","/remote.html")
+    glass(link(menu,"Remote control","/remote.html"),"remote","Remote control")
     const manageList=link(root,"","")
     manageList.className="manageList";manageList.hidden=true
     const setupText=["Transit API key and stop IDs","Google Directions key and route","Notion integration and database","Home Connect client ID and pairing"]
