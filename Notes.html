@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mirror Notes</title>
+<style>
+body{margin:0 auto;max-width:680px;padding:6vh 5%;background:#070d12;color:#f1f7fc;font:17px/1.5 system-ui}h1{font:italic 36px Georgia;margin:8px 0}small{color:#98bcdc;letter-spacing:2px}canvas{display:block;width:100%;border-radius:18px;border:1px solid #314651;background:#081616;touch-action:none;margin:22px 0}button{background:#192531;color:white;border:1px solid #40505e;border-radius:16px;padding:12px 16px;font:inherit;min-height:46px}button:disabled{opacity:.55}div{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}#send{background:#b5e5ff;color:#0d2130;width:100%;font-weight:600}#status{color:#ffdfae}#palette button{width:46px;border-radius:50%}button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}input{background:#132230;color:white;min-width:0;flex:1;border:1px solid #40505e;border-radius:14px;padding:10px;font:inherit}
+</style>
+<small>FAMILY MIRROR</small><h1>Mirror notes</h1><p id="status" role="status">Connecting…</p>
+<main hidden><p id="route"></p>
+<canvas width="1000" height="500" aria-label="Draw a note"></canvas>
+<div id="palette"></div><div><input maxlength="48" placeholder="Or type a short message" aria-label="Text"><button id="write">Add text</button></div>
+<div><button id="undo">Undo</button><button id="clear">Clear</button></div>
+<button id="send">Leave note</button><p>Bookmark this page in Safari after pairing. Your mirror will pick up queued notes when it reconnects.</p></main>
+<script>
+const q=s=>document.querySelector(s),statusLine=q('#status'),canvas=q('canvas'),ctx=canvas.getContext('2d')
+let key=localStorage.getItem('mirror.notes'),ink,active=null,lines=[]
+async function api(action,data={}){
+ const r=await fetch('/notes/'+action,{method:'POST',headers:{'X-Notes':key||'','Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error(r.status===403?'Scan a new code from Notes on your mirror.':r.status===429?'Delivery queue full. Open the mirror and check storage.':'Could not send. Check the connection and try again.')
+ return r.json()
+}
+async function init(){
+ const code=location.hash.slice(1)
+ const info=code?await api('claim',{code}):await api('info')
+ if(info.key){key=info.key;localStorage.setItem('mirror.notes',key);history.replaceState(null,'','/notes')}
+ q('#route').textContent=info.from+' → '+info.to
+ q('main').hidden=false;statusLine.textContent='Draw or type a note below.'
+}
+init().catch(e=>statusLine.textContent=e.message)
+function paint(){
+ ctx.clearRect(0,0,1000,500);ctx.lineWidth=9;ctx.lineCap=ctx.lineJoin='round'
+ for(const line of lines){
+ ctx.strokeStyle=ctx.fillStyle=line.ink
+ if(line.text){ctx.font='58px system-ui';ctx.fillText(line.text,36,270,928);continue}
+ ctx.beginPath();ctx.moveTo(line.points[0][0]+.01,line.points[0][1])
+ for(const p of line.points)ctx.lineTo(...p)
+ ctx.stroke()
+ }
+}
+for(const [name,color] of Object.entries({Mint:'#b9ebde',Pink:'#ff98bc',Gold:'#ffda8d',Blue:'#90cfff',White:'#fff'})){
+ const b=document.createElement('button');b.style.background=color;b.setAttribute('aria-label',name)
+ b.onclick=()=>{ink=color;for(const x of q('#palette').children)x.setAttribute('aria-pressed',String(b===x))}
+ q('#palette').append(b);if(!ink)b.click()
+}
+function point(e){
+ if(active!==e.pointerId||!lines.length)return
+ const r=canvas.getBoundingClientRect()
+ lines.at(-1).points.push([(e.clientX-r.left)*1000/r.width,(e.clientY-r.top)*500/r.height]);paint()
+}
+canvas.onpointerdown=e=>{if(active!==null)return;canvas.setPointerCapture(e.pointerId);active=e.pointerId;lines.push({ink,points:[]});point(e)}
+canvas.onpointermove=point
+canvas.onlostpointercapture=e=>{if(e.pointerId===active)active=null}
+q('#undo').onclick=()=>{lines.pop();paint()}
+function clearPad(){lines=[];q('input').value='';paint()}
+q('#clear').onclick=clearPad
+function write(){const text=q('input').value.trim();if(text){lines.push({ink,text});q('input').value='';paint()}}
+q('#write').onclick=write
+q('#send').onclick=async()=>{
+ write();if(!lines.length){statusLine.textContent='Write or draw a note first.';return}
+ q('main').inert=true
+ try{await api('send',{png:canvas.toDataURL()});clearPad();statusLine.textContent='Queued for the mirror.'}
+ catch(e){statusLine.textContent=e.message}
+ finally{q('main').inert=false}
+}
+</script></html>

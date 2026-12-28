@@ -642,7 +642,7 @@ Module.register("MirrorLab", {
     pageWatch.observe(cover,{attributes:true,attributeFilter:["hidden"]})
     resetPage()
     this.disposeStudio=()=>{
-      pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
+      notes.dispose();pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
       document.removeEventListener("touchstart",begin);document.removeEventListener("touchend",finish)
       if(voiceActive)voice("stop")
     }
@@ -1013,6 +1013,8 @@ function createMirrorNotes(root, current, members, glass) {
     <div class="inkApp" hidden><section>
       <div class="inkRow"><strong>Mirror notes</strong><button class="exit">Dashboard</button></div>
       <div class="inkRow"><label>To　<select aria-label="Recipient"></select></label><small class="sender"></small></div>
+      <div class="inkRow"><button class="pairAway">Pair phone · Away</button><button class="pairHome">Home Wi-Fi</button><button class="revokeNotes">Unpair phones</button></div>
+      <div class="pairNotes" hidden><img alt="One-time phone pairing code" style="max-width:230px;margin:auto;aspect-ratio:1;image-rendering:pixelated"><p></p></div>
       <canvas width="1000" height="500" aria-label="Draw a message"></canvas>
       <div class="inkRow colors"></div>
       <div class="inkRow"><button class="undo">Undo</button><button class="clear">Clear</button><button class="primary send">Leave note</button></div>
@@ -1096,7 +1098,7 @@ function createMirrorNotes(root, current, members, glass) {
       const reply=document.createElement("button"), del=document.createElement("button")
       reply.textContent="Reply"
       reply.hidden=!members().includes(n.from)
-      reply.onclick=()=>{to.value=n.from;app.scrollTop=0;status.textContent="Replying to "+n.from}
+      reply.onclick=()=>{hideCode();to.value=n.from;app.scrollTop=0;status.textContent="Replying to "+n.from}
       del.textContent="Delete"
       del.onclick=()=>{
         if(del.textContent==="Delete"){del.textContent="Confirm delete";return}
@@ -1110,7 +1112,61 @@ function createMirrorNotes(root, current, members, glass) {
       inbox.append(card)
     }
   }
+  const pairing=q(".pairNotes")
+  let expiry,serial=0,pulling=false
+  function hideCode(){clearTimeout(expiry);serial++;pairing.hidden=true;pairing.querySelector("img").removeAttribute("src")}
+  async function noteAPI(action,data={}){
+    const r=await fetch("http://localhost:18769/notes/"+action,{method:"POST",headers:{"X-Mirror":"pair"},body:JSON.stringify(data),signal:AbortSignal.timeout(18000)})
+    if(!r.ok)throw Error(r.status===503?"Sign into Tailscale on the laptop and phone, then try Pair phone · Away again.":"Notes service unavailable.")
+    return r.json()
+  }
+  async function pairPhone(away){
+    if(owner!==current()||!to.value)return
+    hideCode()
+    const id=serial,recipient=to.value
+    status.textContent="Creating a one-time code…"
+    try{
+      const {url}=await noteAPI(away?"pair?away=1":"pair",{from:owner,to:recipient,away})
+      if(id!==serial||app.hidden)return
+      const qr=window.qrcode(0,"M");qr.addData(url);qr.make()
+      pairing.querySelector("img").src=qr.createDataURL(7)
+      pairing.querySelector("p").textContent=owner+" → "+recipient+" · Scan once within 5 minutes. Bookmark the page after it opens. Pairing lasts 90 days."
+      pairing.hidden=false;status.textContent=""
+      expiry=setTimeout(hideCode,300000)
+    }catch(e){if(id===serial)status.textContent=e.message}
+  }
+  q(".pairAway").onclick=()=>pairPhone(true)
+  q(".pairHome").onclick=()=>pairPhone(false)
+  to.addEventListener("change",hideCode)
+  q(".revokeNotes").onclick=async()=>{
+    if(!confirm("Unpair all phones sending as "+owner+"?"))return
+    hideCode()
+    try{await noteAPI("revoke",{from:owner});status.textContent="Phones unpaired."}
+    catch(e){status.textContent=e.message}
+  }
+  async function pull(){
+    if(pulling||!root.isConnected||document.hidden)return
+    pulling=true
+    try{
+      const incoming=await noteAPI("pull"),ids=[]
+      let changed=false
+      for(const note of incoming){
+        if(!members().includes(note.to)||!members().includes(note.from))continue
+        const list=read(note.to)
+        if(!list.some(n=>n.id===note.id)){
+          if(!save(note.to,[note,...list])){status.textContent="Storage full. Delete old notes to receive more.";continue}
+          if(note.to===current())changed=true
+        }
+        ids.push(note.id)
+      }
+      if(changed)refresh()
+      if(ids.length)await noteAPI("ack",{ids})
+    }catch{}finally{pulling=false}
+  }
+  const syncTimer=setInterval(pull,5000)
   function close(){
+    hideCode()
+
     app.hidden=true
     if(owner!==current() || !root.querySelector(".cover").hidden){clear();owner=""}
     refresh()
@@ -1142,6 +1198,6 @@ function createMirrorNotes(root, current, members, glass) {
     clear()
     status.textContent="Left on "+to.value+"’s dashboard."
   }
-  return {close,removeInbox:name=>{try{localStorage.removeItem(key(name));return true}catch{return false}}}
+  return {close,dispose(){clearInterval(syncTimer);hideCode()},removeInbox:name=>{try{noteAPI("revoke",{from:name,away:true}).catch(()=>{});localStorage.removeItem(key(name));return true}catch{return false}}}
 }
 

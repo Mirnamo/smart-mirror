@@ -4,7 +4,24 @@ const net=Object.values(require('os').networkInterfaces()).flat().find(n=>n.addr
 if(!net||! /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip))throw Error('Connect to private Wi-Fi')
 const subnet=new (require('net').BlockList)()
 subnet.addSubnet(ip,+net.cidr.split('/')[1])
-let session
+let session,tailIP
+const tailscale=path.join(process.env.ProgramFiles,"Tailscale","tailscale.exe")
+const cli=(...args)=>require("node:util").promisify(require("node:child_process").execFile)(tailscale,args,{windowsHide:true,timeout:7000}).then(r=>r.stdout)
+async function ensurePrivateNotes(){
+ const address=(await cli("ip","-4")).trim()
+ if(!/^100\.\d+\.\d+\.\d+$/.test(address))throw Error()
+ const config=JSON.parse(await cli("serve","status","--json"))||{}
+ const entry=config.TCP?.["18770"]
+ if(entry&&!["127.0.0.1:18770","localhost:18770"].includes(entry.TCPForward))throw Error()
+ if(Object.entries(config.AllowFunnel||{}).some(([k,v])=>v&&k.endsWith(":18770")))throw Error()
+ if(!entry)await cli("serve","--bg","--tcp=18770","tcp://127.0.0.1:18770")
+ tailIP=address
+}
+function remoteAddress(){
+ const adapter=Object.entries(require("node:os").networkInterfaces()).find(([name])=>name.toLowerCase().includes("tailscale"))
+ return adapter?.[1]?.find(n=>n.family==="IPv4")?.address||tailIP
+}
+const notes=require("./Notes.cjs")(base,path.join(process.env.LOCALAPPDATA,"SmartMirror"),remoteAddress)
 const send=(r,status,data={})=>{r.writeHead(status,{'Content-Type':'application/json'});r.end(JSON.stringify(data))}
 function serve(local){
  return http.createServer(async(q,r)=>{
@@ -28,7 +45,14 @@ function serve(local){
  }
  try{
  const url=new URL(q.url,'http://localhost'),route=url.pathname
- if(local&&route==='/pair'&&q.method==='POST'){
+ if(route==="/notes"||route.startsWith("/notes/")){
+   if(local&&route==="/notes/pair"&&url.searchParams.has("away")){
+     try{await ensurePrivateNotes()}catch{return fail(503)}
+     q.url=route
+   }
+   return notes(q,r,local)
+ }
+ if(local&&route==='/pair' &&q.method==='POST'){
  const page=Number(url.searchParams.get('page'))
  if(![7,8,10,11].includes(page))return fail()
  session={page,key:crypto.randomBytes(20).toString('hex'),end:Date.now()+600000}
