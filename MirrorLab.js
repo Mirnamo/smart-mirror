@@ -420,7 +420,21 @@ Module.register("MirrorLab", {
     summary.textContent="New York City · Weather"
     const hours=document.createElement("div")
     hours.className="hourStrip"
-    const allowed=i=>i===0||Boolean(prefs?.pages&&prefs[ids[i]]&&(i<12||connected[i-12]))
+    const routeCfg=config.modules.find(m=>m.module==="MMM-PublicTransit")?.config
+    const rider=()=>this.active===this.config.name?"local":this.active===routeCfg?.partner?"metro":""
+    const allowed=i=>i===0||Boolean(prefs?.pages&&prefs[ids[i]]&&(i<12||connected[i-12])&&(i!==12||!routeCfg?.localSchedule||rider()))
+    const ride=document.createElement("button")
+    ride.className="rideHome"
+    ride.hidden=true
+    ride.style.cssText="white-space:pre-line;width:min(100%,680px);padding:8px 4px;color:#e8f3ff;background:#101a25ed;border:1px solid #ffffff33;border-radius:18px;font:500 clamp(13px,2.55vw,21px)/1.45 system-ui;font-variant-numeric:tabular-nums;pointer-events:auto"
+    el(".musicDock").prepend(ride)
+    ride.onclick=()=>go(12)
+    const syncRide=()=>{
+      ride.dataset.rider=cover.hidden&&routeCfg?.localSchedule&&allowed(12)?rider():""
+      ride.hidden=!ride.dataset.rider
+      root.classList.toggle("withRide",!ride.hidden)
+      window.dispatchEvent(new Event("ride-change"))
+    }
     const menu=document.createElement("section")
     menu.className="suiteMenu";menu.hidden=true
     const more=document.createElement("button")
@@ -670,6 +684,7 @@ Module.register("MirrorLab", {
     document.addEventListener("touchstart",begin,{passive:true})
     document.addEventListener("touchend",finish,{passive:true})
     const resetPage=()=>{
+      syncRide()
       document.body.classList.toggle("atWelcome",!cover.hidden)
       rail.hidden=!cover.hidden
       if(cover.hidden)rail.insertBefore(toggle,tabs)
@@ -715,6 +730,7 @@ Module.register("MirrorLab", {
         m.updateDom(0)
       })
       studio.apply(prefs)
+      syncRide()
       summary.hidden=!prefs.weather
       summary.disabled=!prefs.pages
     }
@@ -1200,6 +1216,7 @@ function createMirrorNotes(root, current, members, glass) {
     <style>
       body.hasMirrorNote .module.compliments {visibility:hidden}
       #mirrorWelcome .inkNote {position:absolute;top:61%;left:44%;transform:translate(-50%,-26%);width:min(50vw,350px);padding:12px;background:#081615;border-color:#5a8580}
+      #mirrorWelcome.withRide .inkNote {top:auto;bottom:calc(var(--dock-height,160px) + var(--dock-edge) + 1.5vh);left:56%;transform:none;width:min(36vw,320px)}
       #mirrorWelcome .inkNote img {display:block;width:100%;margin-top:5px}
       #mirrorWelcome .inkApp {position:absolute;inset:0;background:#050e10;pointer-events:auto;overflow:auto;padding:94px 5vw 22px}
       #mirrorWelcome .inkApp section {max-width:660px;margin:auto}

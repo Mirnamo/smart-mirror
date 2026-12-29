@@ -21,6 +21,26 @@ function transitBoard(mod){
  .trainBoard .times{margin-top:4px;color:#f2d296;font-variant-numeric:tabular-nums;font-size:.93em}
  .trainBoard a{color:#bce1ff;text-decoration:underline;display:block;padding:12px 0;pointer-events:auto}
  `)
+ if(mod.config.localSchedule&&mod.rider!=="metro"){
+   if(mod.rider!=="local")return board
+   const s=mod.config.localSchedule
+   add(board,"h2",s.title)
+   add(board,"small","Dutchess County · Scheduled times · 5 min minimum at "+s.hub)
+   localTrips(s).forEach((rows,i)=>{
+     const section=add(board,"section","")
+     add(section,"h3",i?"Home from "+s.back:"Work from "+s.out)
+     if(!rows.length)add(section,"small","No scheduled connection found in the next 10 days")
+     for(const [day,a,b,c] of rows){
+       const row=add(section,"div","","leg"),info=add(row,"div","")
+       const pair=r=>rideTime(r[2])+" / "+rideTime(r[4])
+       add(info,"div",day+" · "+a[1]+" "+(i?rideTime(a[2]):pair(a))+" → Hub "+rideTime(a[3]))
+       add(info,"small",b[1]+" "+rideTime(b[2])+" → "+(i?s.connector+" "+rideTime(b[3]):s.work+" "+rideTime(b[3])))
+       if(c)add(info,"small","M loop → "+s.out+" "+pair(c))
+     }
+   })
+   add(board,"small","Stop times only. Allow extra time to walk to campus. Confirm holiday service with Dutchess County.")
+   return board
+ }
  add(board,"h2",mod.config.journey.title)
  add(board,"small",live?"MTA · Subway feed · Updated "+clock(data.stamp):data?"Live train times unavailable · Retrying":"Checking MTA departures…")
  for(const trip of mod.config.journey.directions){
@@ -56,4 +76,55 @@ function transitBoard(mod){
  link.href="https://bustime.mta.info/?search="+encodeURIComponent(line);link.target="_blank";link.rel="noopener noreferrer"
  }
  return board
+}
+
+function localTrips(s,date=new Date()){
+ const ny=new Date(date.toLocaleString("en-US",{timeZone:"America/New_York"}))
+ const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
+ const result=[[],[]]
+ for(let day=0;day<10&&result.some(a=>a.length<3);day++){
+  const d=new Date(ny);d.setDate(d.getDate()+day)
+  const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("")
+  const label=day===0?"Today":day===1?"Tomorrow":d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})
+  const [m,out,back,loop]=s.legs.map(rows=>rows.filter(([id])=>{
+   const c=s.cal[id]
+   return s.ex[id+":"+key]??(c&&key>=c[0]&&key<=c[1]&&c[2][d.getDay()]==="1")
+  }))
+  const now=day?0:ny.getHours()*60+ny.getMinutes()
+  for(const a of m){
+   if(min(a[2])<now)continue
+   const b=out.filter(r=>min(r[2])>=min(a[3])+5).sort((x,y)=>min(x[3])-min(y[3]))[0]
+   if(b)result[0].push([label,a,b])
+  }
+  for(const b of loop){
+   const a=back.filter(r=>min(r[2])>=now&&min(r[3])+5<=min(b[2])).at(-1)
+   const c=m.find(r=>r[2]>=b[3])
+   if(a&&c)result[1].push([label,a,b,c])
+  }
+ }
+ return result.map(a=>a.slice(0,3))
+}
+function rideTime(t){return (Number(t.slice(0,2))%12||12)+t.slice(2)+(Number(t.slice(0,2))<12?" am":" pm")}
+function paintCommute(mod){
+ const card=document.querySelector("#mirrorWelcome .rideHome")
+ if(!card)return
+ const {journey,localSchedule:s}=mod.config
+ if(mod.rider==="local"){
+  card.textContent=s.title+" · Scheduled buses ›"
+  localTrips(s).forEach((rows,i)=>{
+   const next=rows[0]
+   card.append("\n"+(i?"Home":"Work")+"   "+(next?next[0]+" · "+next[1][1]+" "+rideTime(next[1][2])+" → "+next[2][1]+" "+rideTime(next[2][2]):"No connection"))
+  })
+ }else if(mod.rider==="metro"){
+  card.textContent=journey.title+" · Live departures ›"
+  const d=mod.arrivals,now=Date.now()/1000
+  journey.directions.forEach((trip,i)=>{
+   const parts=trip.legs.map(([line,stop,,,id])=>{
+    const source=id?d?.bus?.[line+"-"+id]:d
+    const time=Math.abs(now-source?.stamp)<180&&(id?source.times:source.trips.filter(t=>t.stop===stop&&t.line[0]===line).map(t=>t.time)).find(t=>t>=now-10)
+    return line+" "+(time?time-now<60?"Due":Math.floor((time-now)/60)+"m":"—")
+   })
+   card.append("\n"+(i?"Home":"Work")+"   "+parts.join("  ·  "))
+  })
+ }else card.textContent=""
 }

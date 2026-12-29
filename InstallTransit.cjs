@@ -7,10 +7,24 @@ module.exports=function install(patch){
  .replace("  start() {",`  start() {
     if(this.config.journey){
       this.requestTrains=()=>this.sendSocketNotification("NYC_TRAINS",{})
+      this.syncRide=()=>{
+        const card=document.querySelector("#mirrorWelcome .rideHome")
+        this.rider=card?.dataset.rider
+        clearInterval(this.trainTimer)
+        const tick=()=>{
+          paintCommute(this)
+          if(this.rider==="metro")this.requestTrains()
+          else this.updateDom(0)
+        }
+        tick()
+        if(this.rider)this.trainTimer=setInterval(tick,30000)
+      }
+      if(this.config.localSchedule)window.addEventListener("ride-change",this.syncRide)
       return
     }`)
  .replace("  notificationReceived(notification, payload) {},",`  notificationReceived(notification, payload) {
     if(!this.requestTrains||notification!=="NEW_PAGE")return
+    if(this.config.localSchedule)return this.syncRide()
     clearInterval(this.trainTimer)
     if(payload===this.config.journeyPage){
       this.requestTrains()
@@ -18,7 +32,7 @@ module.exports=function install(patch){
     }
   },`)
  .replace('if (notification === "UPDATE_BUS_SCHEDULE")',`if(notification==="NYC_TIMES"&&this.config.journey){
-      this.arrivals=payload;this.updateDom(0);return
+      this.arrivals=payload;paintCommute(this);this.updateDom(0);return
     }
     if (notification === "UPDATE_BUS_SCHEDULE")`)
  .replace("  getDom() {","  getDom() {\\n    if(this.config.journey)return transitBoard(this)".replace("\\n","\n")))
