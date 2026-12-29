@@ -1,0 +1,31 @@
+const fs=require('node:fs'),path=require('node:path')
+module.exports=function install(patch){
+ const read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")
+ const folder="MMM-PublicTransit/"
+ fs.copyFileSync(path.join(__dirname,"TransitFeed.cjs"),folder+"TransitFeed.cjs")
+ patch("PublicTransit",s=>read("TransitBoard.js")+"\n"+s
+ .replace("  start() {",`  start() {
+    if(this.config.journey){
+      this.requestTrains=()=>this.sendSocketNotification("NYC_TRAINS",{})
+      return
+    }`)
+ .replace("  notificationReceived(notification, payload) {},",`  notificationReceived(notification, payload) {
+    if(!this.requestTrains||notification!=="NEW_PAGE")return
+    clearInterval(this.trainTimer)
+    if(payload===this.config.journeyPage){
+      this.requestTrains()
+      this.trainTimer=setInterval(this.requestTrains,30000)
+    }
+  },`)
+ .replace('if (notification === "UPDATE_BUS_SCHEDULE")',`if(notification==="NYC_TIMES"&&this.config.journey){
+      this.arrivals=payload;this.updateDom(0);return
+    }
+    if (notification === "UPDATE_BUS_SCHEDULE")`)
+ .replace("  getDom() {","  getDom() {\\n    if(this.config.journey)return transitBoard(this)".replace("\\n","\n")))
+ patch("PublicTransit",s=>s.replace("    if (!payload.activeHours)",`    if(notification==="NYC_TRAINS"){
+      try{this.sendSocketNotification("NYC_TIMES",await require("./TransitFeed.cjs")())}
+      catch{this.sendSocketNotification("NYC_TIMES",{error:true})}
+      return
+    }
+    if (!payload.activeHours)`),"node_helper.js")
+}

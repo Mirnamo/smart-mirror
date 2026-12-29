@@ -21,6 +21,7 @@ const options={
 }
 const privateFile="../connections.json"
 const connections=fs.existsSync(privateFile)?JSON.parse(fs.readFileSync(privateFile)):{}
+if(connections.PublicTransit?.journey)connections.PublicTransit.journeyPage=12
 for(const n of names){
  const needs=["PublicTransit","MyCommute","NotionCalendar","HomeConnect2"].includes(n)
  base.modules.push({module:"MMM-"+n,position:n==="NotionCalendar"?undefined:"top_center",disabled:needs&&!connections[n],config:n==="NotionCalendar"?{}:{...options[n],...connections[n]}})
@@ -60,6 +61,7 @@ patch("Modulebar",s=>s.replace("var hidden = true;",`if(data.mirrorPage!==undefi
 var hidden = true;`))
 patch("NeedList",s=>s.replace("app.listen(port, ()","app.listen(port, '127.0.0.1', ()"),"node_helper.js")
 patch("NotionCalendar",s=>s.replace("} = req.query;",'} = require(require("path").join(require("os").homedir(),"connections.json")).NotionCalendar;'),"node_helper.js")
+require("./InstallTransit.cjs")(patch)
 patch("Chores",s=>s.replace("shouldShowTask(task) {","shouldShowTask(task) {\n    if (!task.date) return !task.done;"))
 patch("Chores",s=>s.replaceAll("0.0.0.0","127.0.0.1"),"node_helper.js")
 patch("MyPrayerTimes",s=>s.replace(' + new Date() + ', ' + new Date().toLocaleDateString("en-GB").replaceAll("/","-") + '))
