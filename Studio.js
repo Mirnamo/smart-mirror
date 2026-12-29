@@ -22,9 +22,10 @@ window.mirrorStudio = function(root,settings,current,glass) {
   const key=n=>"MirrorLab.personal.1."+n
   const date=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")
   const period=()=>{const h=new Date().getHours();return h>=6&&h<18?"Morning":"Night"}
+  const migrate=slots=>Object.fromEntries(Object.entries(slots).map(([k,v])=>[k,v.map(x=>x==="Skincare"?"Public transportation":x)]))
   const layouts={
-    Morning:["Clock","Weather","Calendar","Reminders","Skincare","Fitness","News","Compliment"],
-    Night:["Clock","Reminders","Skincare","Calendar","Weather","Fitness","Compliment","News"]
+    Morning:["Clock","Weather","Calendar","Reminders","Public transportation","Fitness","News","Compliment"],
+    Night:["Clock","Reminders","Public transportation","Calendar","Weather","Fitness","Compliment","News"]
   }
   const themes={
     Minimalist:["#e6ebee","#182128","sans-serif"],
@@ -299,6 +300,8 @@ window.mirrorStudio = function(root,settings,current,glass) {
     @media(prefers-reduced-motion:reduce){#mirrorWelcome.motion .stBoard:before,#mirrorWelcome.motion .cover:before{animation:none}}
     #mirrorWelcome .stGrid {position:absolute;inset:6% 5% calc(var(--dock-height,160px) + var(--dock-edge) + 2vh);display:grid;grid-template:repeat(4,minmax(106px,1fr))/repeat(2,minmax(0,1fr));gap:1.5vh 4vw;overflow:auto;pointer-events:auto;scrollbar-width:thin}
     #mirrorWelcome .stGrid button {border:none;border-radius:0;text-align:left;border-top:1px solid #ffffff38;background:transparent;padding:1vh 0;overflow:hidden;color:inherit;font:var(--sz)/1.28 var(--face);white-space:pre-line;overflow-wrap:anywhere;min-height:0}
+    #mirrorWelcome .stGrid button.rideHome {width:100%!important;background:transparent!important;border:0!important;border-top:1px solid #ffffff38!important;border-radius:0!important;padding:1vh 0!important;font:clamp(13px,2.18vw,22px)/1.55 var(--face)!important;color:inherit!important}
+    #mirrorWelcome .stGrid .rideHome::before {content:"Public transportation";display:block;color:var(--tone);text-transform:uppercase;font:500 14px sans-serif;letter-spacing:2px;margin-bottom:8px}
     #mirrorWelcome .stGrid button.rightColumn{text-align:right}
     #mirrorWelcome .stGrid span {display:block;color:var(--tone);text-transform:uppercase;font:500 14px sans-serif;letter-spacing:2px;margin-bottom:8px}
     #mirrorWelcome .stGrid b {font-weight:400;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
@@ -423,7 +426,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
     version++;loading=false
     group.querySelectorAll("details").forEach(d=>d.open=false)
     for(const [k,c] of Object.entries(controls))c.value=v[k]??initial[k]
-    draft=clone(v.layouts||layouts);edit.value=period();drawEditor()
+    draft=migrate(v.layouts||layouts);edit.value=period();drawEditor()
     file.value="";photo=v.photoData||"";photoStatus.textContent=photo?"Photo stored locally":""
   }
   function collect(v){
@@ -432,7 +435,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
     v.layouts=draft;v.photoData=v.wall==="Photo"?photo:""
     return true
   }
-  const appNames=["Calendar","Reminders","Skincare","Fitness","Apple Music"]
+  const appNames=["Calendar","Reminders","Fitness","Apple Music"]
   const read=()=>{try{return JSON.parse(localStorage.getItem(key(current())))||{}}catch{return {}}}
   function persist(next){
     try{localStorage.setItem(key(current()),JSON.stringify(next));data=next;tick();return true}
@@ -490,7 +493,6 @@ window.mirrorStudio = function(root,settings,current,glass) {
     }
   }
   const calendarTimer=setInterval(refreshCalendar,300000)
-  const routine=()=>period()+" skincare"
   const stamp=()=>date()+"T"+new Date().toTimeString().slice(0,5)
   const upcoming=n=>list(n).filter(x=>!x.done&&(n!=="Calendar"||x.when.slice(0,10)>=date())).sort((a,b)=>a.when.localeCompare(b.when))
   const short=x=>x?x.when.replace(date()+"T","").replace("T"," ")+"  "+x.title:""
@@ -502,7 +504,6 @@ window.mirrorStudio = function(root,settings,current,glass) {
       case "Compliment":return document.querySelector(".module.compliments .module-content")?.innerText.trim()||"Welcome, "+current()
       case "News":return document.querySelector(".MMM-anotherNewsFeed .newsfeed-title")?.textContent.trim()||"Waiting for headlines"
       case "Fitness":return list(name).filter(x=>x.when===date()).reduce((a,x)=>a+x.minutes,0)+" min today"
-      case "Skincare":return list(routine()).find(x=>x.done!==date())?.title||(list(routine()).length?"Routine complete":"Plan your routine")
       case "Calendar":return meetings.length?meetingText(meetings[0]):short(upcoming(name)[0])||"No upcoming events"
       case "Reminders":return short(upcoming(name)[0])||"All caught up"
     }
@@ -531,10 +532,20 @@ window.mirrorStudio = function(root,settings,current,glass) {
     classicNews.hidden=!board.hidden||!p.newsfeed||!welcome.hidden||document.body.dataset.mirrorPage!=="0"
     classicNews.replaceChildren()
     if(!classicNews.hidden)drawNews(classicNews)
-    if(board.hidden||!p.layouts)return
+    const ride=root.querySelector(".rideHome")
+    if(board.hidden||!p.layouts){
+      if(ride&&ride.parentElement!==dock)dock.prepend(ride)
+      return
+    }
     const order=p.layouts[p.mode==="Automatic"?period():p.mode]
     deck.replaceChildren()
     order.forEach((name,i)=>{
+      if(name==="Public transportation"&&ride){
+        ride.style.gridArea=(1+Math.floor(i/2))+" / "+(1+i%2)
+        ride.classList.toggle("rightColumn",i%2===1)
+        deck.append(ride)
+        return
+      }
       if(visible[name]&&!p[visible[name]])return
       const b=button(deck,"",()=>name==="Weather"?root.dispatchEvent(new Event("mirror-weather")):open(name))
       if(name==="News")b.classList.add("newsWidget")
@@ -553,6 +564,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
   }
   function apply(values){
     p={...initial,...values}
+    if(p.layouts)p.layouts=migrate(p.layouts)
     data=read()
     meetings=[]
     refreshCalendar()
@@ -753,7 +765,7 @@ window.mirrorStudio = function(root,settings,current,glass) {
       if(name==="Weather")for(const mod of document.querySelectorAll(".module.weather"))say(mod.innerText)
       return
     }
-    const skinCare=name==="Skincare", fitness=name==="Fitness", cal=name==="Calendar"
+    const fitness=name==="Fitness", cal=name==="Calendar"
     if(cal){
       say("Personal calendar · "+(p.account||current()))
       const urls={Google:"https://calendar.google.com/",Outlook:"https://outlook.live.com/calendar/",iCloud:"https://www.icloud.com/calendar/"}
@@ -766,10 +778,8 @@ window.mirrorStudio = function(root,settings,current,glass) {
     }
     if(name==="Reminders")say("Due items appear here and on your dashboard. No background alarms.")
     if(fitness)say(content(name))
-    const part=skinCare?choice(tools,"Daily routine",["Morning","Night"]):null
-    if(part)part.value=period()
-    const title=input(tools,skinCare?"Routine step":fitness?"Activity":cal?"Event":"Reminder")
-    const when=skinCare?null:input(tools,fitness?"Minutes":"Date and time",fitness?"number":"datetime-local",fitness?"20":stamp())
+    const title=input(tools,fitness?"Activity":cal?"Event":"Reminder")
+    const when=input(tools,fitness?"Minutes":"Date and time",fitness?"number":"datetime-local",fitness?"20":stamp())
     const add=button(tools,"Add",()=>{
       if(!title.value.trim()||when&&!when.value||fitness&&(!Number.isInteger(+when.value)||+when.value<1||+when.value>1440)){
         error.textContent="Enter a title and valid details.";return
@@ -781,19 +791,19 @@ window.mirrorStudio = function(root,settings,current,glass) {
     })
     add.style.color="#b9ebde"
     const error=say(""),entries=make("div",tools)
-    const groupName=()=>skinCare?part.value+" skincare":name
+    const groupName=()=>name
     function draw(){
       entries.replaceChildren()
       const id=groupName()
       const sorted=[...list(id)]
-      if(!skinCare)sorted.sort((a,b)=>a.when.localeCompare(b.when)*(fitness?-1:1))
+      sorted.sort((a,b)=>a.when.localeCompare(b.when)*(fitness?-1:1))
       for(const item of sorted){
         const line=row(entries)
-        const done=skinCare?item.done===date():item.done
+        const done=item.done
         const label=make("span",line,fitness?item.when+" · "+item.title+" · "+item.minutes+" min":short(item))
         if(done)label.style.textDecoration="line-through"
         if(!cal&&!fitness)button(line,done?"Undo":"Done",()=>{
-          const items=list(id).map(x=>x===item?{...x,done:done?false:skinCare?date():true}:x)
+          const items=list(id).map(x=>x===item?{...x,done:!done}:x)
           if(persist({...data,[id]:items}))draw()
         })
         const del=button(line,"Delete",()=>{
@@ -803,7 +813,6 @@ window.mirrorStudio = function(root,settings,current,glass) {
       }
       if(fitness)tools.querySelector("p").textContent=content(name)
     }
-    if(part)part.onchange=draw
     draw()
   }
   return {apply,fill,collect,tick,close,dispose:()=>{disposed=true;dockSize.disconnect();watcher.disconnect();clearInterval(playerTimer);clearInterval(calendarTimer);close()},remove:n=>localStorage.removeItem(key(n))}
