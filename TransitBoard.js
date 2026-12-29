@@ -25,6 +25,16 @@ function transitBoard(mod){
    if(mod.rider!=="local")return board
    const s=mod.config.localSchedule
    add(board,"h2",s.title)
+   const eta=spotView(mod)
+   const panel=add(board,"section","")
+   add(panel,"h3","SPOT · Live stop estimates"+(mod.spot?.stamp?" · "+clock(mod.spot.stamp/1000):""))
+   for(const [id,label] of [["north",s.out.split(" / ")[0]],["south",s.out.split(" North")[0]+" South"],["hub","Hub · all directions"],["work",s.work],["back",s.back]]){
+     const row=add(panel,"div","","leg")
+     row.style.justifyContent="space-between"
+     add(row,"small",label)
+     add(row,"small",eta(id,2),"times")
+   }
+   add(panel,"small","Times at each stop are independent. Check the scheduled connections below.")
    add(board,"small","Dutchess County · Scheduled times · 5 min minimum at "+s.hub)
    localTrips(s).forEach((rows,i)=>{
      const section=add(board,"section","")
@@ -110,10 +120,12 @@ function paintCommute(mod){
  if(!card)return
  const {journey,localSchedule:s}=mod.config
  if(mod.rider==="local"){
-  card.textContent=s.title+" · Scheduled buses ›"
+  const eta=spotView(mod)
+  card.textContent=s.title+" · SPOT ›"
+  card.append("\nNorth · "+eta("north",1)+"\nTo hub · "+eta("back",2))
   localTrips(s).forEach((rows,i)=>{
    const next=rows[0]
-   card.append("\n"+(i?"Home":"Work")+"   "+(next?next[0]+" · "+next[1][1]+" "+rideTime(next[1][2])+" → "+next[2][1]+" "+rideTime(next[2][2]):"No connection"))
+   card.append("\n"+(i?"Home":"Work")+" schedule · "+(next?next[0]+" "+next[1][1]+" "+rideTime(next[1][2]):"No connection"))
   })
  }else if(mod.rider==="metro"){
   card.textContent=journey.title+" · Live departures ›"
@@ -127,4 +139,17 @@ function paintCommute(mod){
    card.append("\n"+(i?"Home":"Work")+"   "+parts.join("  ·  "))
   })
  }else card.textContent=""
+}
+
+function spotView(mod){
+ const data=mod.spot,now=Date.now()
+ const results=data&&Math.abs(now-data.stamp)<90000?data.result:{}
+ return (key,count=3)=>{
+  const rows=results[key]
+  if(!rows)return data?"Unavailable":"Checking…"
+  return rows.filter(x=>x.at>now-60000).slice(0,count).map(x=>{
+   const m=Math.round((x.at-now)/60000)
+   return x.line+" "+(m<1?"Due":m+" min")
+  }).join(" · ")||"No live estimate"
+ }
 }

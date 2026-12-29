@@ -51,3 +51,30 @@ async function buses(){
   }))
   return results
 }
+
+let spotPending,spotCache
+async function spotFetch(stops,request=fetch){
+ const routes={15:"A",26:"B",50:"K",56:"M"}
+ const result={}
+ await Promise.all(Object.entries(stops).map(async ([key,id])=>{
+  try{
+   if(!Number.isInteger(id))throw Error()
+   const r=await request("https://dutchesscounty.etaspot.net/service.php?service=get_stop_etas&stopID="+id,{redirect:"error",signal:AbortSignal.timeout(8000)})
+   const stamp=Date.parse(r.headers.get("date"))
+   if(!r.ok||!stamp||Math.abs(Date.now()-stamp)>90000)throw Error()
+   const stop=(await r.json()).get_stop_etas.find(s=>Number(s.id)===id)
+   result[key]=stop.enRoute.filter(x=>Number(x.stopID)===id&&routes[x.routeID]&&Number(x.track)===3&&x.equipmentID&&Number.isFinite(x.minutes)&&x.minutes>=0)
+    .map(x=>({line:routes[x.routeID],at:stamp+x.minutes*60000})).sort((a,b)=>a.at-b.at)
+  }catch{result[key]=null}
+ }))
+ return {stamp:Date.now(),result}
+}
+module.exports.spotFetch=spotFetch
+module.exports.spot=async()=>{
+ if(spotCache&&Date.now()-spotCache.stamp<20000)return spotCache
+ if(!spotPending){
+  const stops=require(path.join(require("node:os").homedir(),"connections.json")).SpotStops
+  spotPending=spotFetch(stops).then(data=>spotCache=data).finally(()=>spotPending=null)
+ }
+ return spotPending
+}

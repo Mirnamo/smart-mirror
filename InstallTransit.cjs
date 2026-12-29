@@ -14,6 +14,10 @@ module.exports=function install(patch){
         const tick=()=>{
           paintCommute(this)
           if(this.rider==="metro")this.requestTrains()
+          else if(this.rider==="local"){
+            this.updateDom(0)
+            this.sendSocketNotification("SPOT_REQUEST",{})
+          }
           else this.updateDom(0)
         }
         tick()
@@ -31,12 +35,22 @@ module.exports=function install(patch){
       this.trainTimer=setInterval(this.requestTrains,30000)
     }
   },`)
- .replace('if (notification === "UPDATE_BUS_SCHEDULE")',`if(notification==="NYC_TIMES"&&this.config.journey){
+ .replace('if (notification === "UPDATE_BUS_SCHEDULE")',`if(notification==="SPOT_DATA"){
+      this.spot=payload
+      if(this.rider==="local"){paintCommute(this);this.updateDom(0)}
+      return
+    }
+    if(notification==="NYC_TIMES"&&this.config.journey){
       this.arrivals=payload;paintCommute(this);this.updateDom(0);return
     }
     if (notification === "UPDATE_BUS_SCHEDULE")`)
  .replace("  getDom() {","  getDom() {\\n    if(this.config.journey)return transitBoard(this)".replace("\\n","\n")))
- patch("PublicTransit",s=>s.replace("    if (!payload.activeHours)",`    if(notification==="NYC_TRAINS"){
+ patch("PublicTransit",s=>s.replace("    if (!payload.activeHours)",`    if(notification==="SPOT_REQUEST"){
+      try{this.sendSocketNotification("SPOT_DATA",await require("./TransitFeed.cjs").spot())}
+      catch{this.sendSocketNotification("SPOT_DATA",{stamp:0,result:{}})}
+      return
+    }
+    if(notification==="NYC_TRAINS"){
       try{this.sendSocketNotification("NYC_TIMES",await require("./TransitFeed.cjs")())}
       catch{this.sendSocketNotification("NYC_TIMES",{error:true})}
       return
