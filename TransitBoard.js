@@ -11,9 +11,9 @@ function transitBoard(mod){
  .trainBoard{max-width:820px;margin:auto;color:#f4f7ff;font:clamp(17px,2.7vw,22px)/1.4 system-ui;text-align:left}
  .trainBoard h2{font:500 1.5em/1.3 system-ui;margin:0 0 8px;text-transform:none}
  .trainBoard small{display:block;color:#a7bdd1;font:400 .84em/1.5 system-ui}
- .trainBoard section{background:linear-gradient(125deg,#17212d,#0b1016);border:1px solid #ffffff26;border-radius:22px;padding:18px 22px;margin:16px 0}
+ .trainBoard section{background:linear-gradient(125deg,#17212d,#0b1016);border:1px solid #ffffff26;border-radius:22px;padding:12px 18px;margin:10px 0}
  .trainBoard h3{font:600 1.1em/1.4 system-ui;margin:0;color:#bce1ff;text-transform:none}
- .trainBoard .leg{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid #ffffff1c}
+ .trainBoard .leg{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #ffffff1c}
  .trainBoard .leg:last-child{border:0;padding-bottom:0}
  .trainBoard .line{border-radius:50%;display:grid;place-items:center;min-width:2em;height:2em;color:white;background:#9837ae}
  .trainBoard .line6{background:#087a51}
@@ -42,7 +42,10 @@ function transitBoard(mod){
    }
  }
  add(board,"small","Each countdown is for that station right now. Allow time to transfer.")
- const link=add(board,"a","Check M66 bus arrivals and stop changes ↗")
- link.href="https://bustime.mta.info/?search=M66";link.target="_blank";link.rel="noopener noreferrer"
+ const links=add(board,"div","");links.style.cssText="display:flex;gap:24px"
+ for(const line of new Set(mod.config.journey.directions.flatMap(d=>d.legs.filter(l=>!l[1]).map(l=>l[0])))){
+ const link=add(links,"a",line+" arrivals ↗")
+ link.href="https://bustime.mta.info/?search="+encodeURIComponent(line);link.target="_blank";link.rel="noopener noreferrer"
+ }
  return board
 }
