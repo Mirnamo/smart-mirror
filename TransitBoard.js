@@ -13,7 +13,7 @@ function transitBoard(mod){
  .trainBoard small{display:block;color:#a7bdd1;font:400 .84em/1.5 system-ui}
  .trainBoard section{background:linear-gradient(125deg,#17212d,#0b1016);border:1px solid #ffffff26;border-radius:22px;padding:12px 18px;margin:10px 0}
  .trainBoard h3{font:600 1.1em/1.4 system-ui;margin:0;color:#bce1ff;text-transform:none}
- .trainBoard .leg{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #ffffff1c}
+ .trainBoard .leg{display:flex;align-items:center;gap:14px;padding:5px 0;border-bottom:1px solid #ffffff1c}
  .trainBoard .leg:last-child{border:0;padding-bottom:0}
  .trainBoard .line{border-radius:50%;display:grid;place-items:center;min-width:2em;height:2em;color:white;background:#9837ae}
  .trainBoard .line6{background:#087a51}
@@ -22,17 +22,25 @@ function transitBoard(mod){
  .trainBoard a{color:#bce1ff;text-decoration:underline;display:block;padding:12px 0;pointer-events:auto}
  `)
  add(board,"h2",mod.config.journey.title)
- add(board,"small",live?"MTA subway departures from now · Updated "+clock(data.stamp):data?"Live train times unavailable · Retrying":"Checking MTA departures…")
+ add(board,"small",live?"MTA · Subway feed · Updated "+clock(data.stamp):data?"Live train times unavailable · Retrying":"Checking MTA departures…")
  for(const trip of mod.config.journey.directions){
    const section=add(board,"section","")
    add(section,"h3",trip.title)
-   for(const [line,stop,place,direction] of trip.legs){
+   for(const [line,stop,place,direction,id] of trip.legs){
      const row=add(section,"div","","leg")
      add(row,"b",line,"line "+(stop?"line"+line:"bus"))
      const info=add(row,"div","")
      add(info,"div",place)
      add(info,"small",direction)
-     if(stop&&live){
+     if(id){
+       const bus=data?.bus?.[line+"-"+id]
+       const fresh=bus&&Math.abs(now-bus.stamp)<180
+       const times=fresh?bus.times.filter(t=>t>now-10).slice(0,3).map(t=>{
+         const mins=Math.floor((t-now)/60)
+         return mins<1?"Due":mins+" min"
+       }):[]
+       add(info,"div",times.join(" · ")||(fresh?"No predictions yet":data?"Bus times unavailable":"Checking…"),"times")
+     }else if(stop&&live){
        const trains=data.trips.filter(t=>t.stop===stop&&t.line[0]===line&&t.time>now-10).slice(0,3)
        add(info,"div",trains.map(t=>{
          const mins=Math.floor((t.time-now)/60)
@@ -41,7 +49,7 @@ function transitBoard(mod){
      }
    }
  }
- add(board,"small","Each countdown is for that station right now. Allow time to transfer.")
+ add(board,"small","Times are from now at each stop. Allow time to transfer.")
  const links=add(board,"div","");links.style.cssText="display:flex;gap:24px"
  for(const line of new Set(mod.config.journey.directions.flatMap(d=>d.legs.filter(l=>!l[1]).map(l=>l[0])))){
  const link=add(links,"a",line+" arrivals ↗")

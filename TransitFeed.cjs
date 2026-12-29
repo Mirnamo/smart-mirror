@@ -23,6 +23,31 @@ async function fetchSubway(){
 }
 module.exports=async function subway(){
   if(cache&&Date.now()-cache.loaded<20000)return cache
-  if(!loading)loading=fetchSubway().then(data=>cache={...data,loaded:Date.now()}).finally(()=>loading=null)
+  if(!loading)loading=Promise.all([fetchSubway().catch(()=>({})),buses().catch(()=>({}))]).then(([data,bus])=>cache={...data,bus,loaded:Date.now()}).finally(()=>loading=null)
   return loading
+}
+
+async function buses(){
+  const cfg=require(path.join(require("node:os").homedir(),"connections.json"))
+  const results={}
+  await Promise.all(cfg.PublicTransit.journey.directions.flatMap(d=>d.legs).map(async ([line,,,,id])=>{
+    if(!id||!/^\d+$/.test(id))return
+    const key=line+"-"+id
+    try{
+      const url=new URL("https://bustime.mta.info/api/siri/stop-monitoring.json")
+      url.search=new URLSearchParams({version:"2",MonitoringRef:id,key:cfg.BusTime.key})
+      const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(8000)})
+      if(!res.ok)throw Error()
+      const service=(await res.json()).Siri.ServiceDelivery
+      const delivery=service.StopMonitoringDelivery[0]
+      const stamp=Date.parse(service.ResponseTimestamp)/1000
+      if(delivery.ErrorCondition||!stamp||Math.abs(Date.now()/1000-stamp)>180)throw Error()
+      const times=(delivery.MonitoredStopVisit||[]).map(v=>v.MonitoredVehicleJourney)
+        .filter(j=>j.LineRef==="MTA NYCT_"+line)
+        .map(j=>Date.parse(j.MonitoredCall.ExpectedDepartureTime||j.MonitoredCall.ExpectedArrivalTime)/1000)
+        .filter(t=>t>=stamp-15).sort((a,b)=>a-b)
+      results[key]={stamp,times}
+    }catch{results[key]=null}
+  }))
+  return results
 }
