@@ -330,6 +330,10 @@ window.mirrorStudio = function(root,settings,current,glass) {
     #mirrorWelcome .prefActions {z-index:1}
     #mirrorWelcome .musicDock {position:absolute;inset:auto 5% var(--dock-edge);display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.5vh,18px)}
     #mirrorWelcome .musicDock nav.glassRail {position:static;transform:none;width:min(100%,600px);flex-wrap:nowrap;gap:clamp(4px,1vw,10px)}
+    #mirrorWelcome .musicDock nav.glassRail button.glassKey {touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+    #mirrorWelcome .musicDock nav.movingIcons button.glassKey:not(.heldIcon) {opacity:.65}
+    #mirrorWelcome .musicDock nav.movingIcons button.heldIcon {position:relative;z-index:2;scale:1;transform:translateY(-6px) scale(1.08);opacity:1;background-color:#addaff;color:#102235;box-shadow:0 5px 22px #81bbff60;cursor:grabbing}
+    #mirrorWelcome .musicDock .toolbarHint {position:absolute;bottom:86px;background:#111a24;color:#e6f3ff;border:1px solid #ffffff33;border-radius:18px;padding:8px 15px;font:16px system-ui;pointer-events:none;z-index:3}
     #mirrorWelcome .musicDock nav button.unread {position:relative}
     #mirrorWelcome .musicDock nav button.unread::after {content:"";position:absolute;right:10%;top:10%;width:9px;height:9px;border-radius:50%;background:#a9d9ff;box-shadow:0 0 7px #a9d9ff88}
     #mirrorWelcome .nowPlaying {box-sizing:border-box;width:min(100%,850px);display:flex;align-items:center;justify-content:center;gap:clamp(3px,.7vw,9px);padding:10px 12px;border:1px solid var(--player-border);border-radius:20px;background:var(--player-base);pointer-events:auto}

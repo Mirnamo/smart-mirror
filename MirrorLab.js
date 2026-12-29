@@ -105,6 +105,7 @@ Module.register("MirrorLab", {
         </div>
       </div>`
     const el = selector => root.querySelector(selector)
+    const [profileButton,photoButton]=el("nav").children
     const cover = el(".cover")
     const lab = this.photoPanel()
     root.append(lab)
@@ -121,7 +122,7 @@ Module.register("MirrorLab", {
       el(".enter").hidden = !!this.scan
       signIn.hidden = !!this.scan || !enrolled().length
       el(".switch").textContent = this.scan ? "Choose manually" : "Switch profile"
-      glass(el("nav button"),"Profile",this.active+" · Welcome")
+      glass(profileButton,"Profile",this.active+" · Welcome")
       studio.tick()
     }
     const picker = el(".picker"), choices = el(".choices"), form = el("form")
@@ -183,6 +184,7 @@ Module.register("MirrorLab", {
             if (!notes.removeInbox(name)) { message.textContent = "Could not remove inbox."; return }
             localStorage.removeItem(faceKey(name))
             localStorage.removeItem(prefKey(name))
+            toolbar.remove(name)
             studio.remove(name)
             if (!save(this.family.filter(n => n !== name))) return
             if (this.active === name) this.active = this.config.name
@@ -312,7 +314,7 @@ Module.register("MirrorLab", {
     glass(logout,"Logout","Log out")
     el("nav").className="glassRail"
     el("nav").setAttribute("aria-label","Profile controls")
-    glass(el("nav button:nth-child(2)"),"Photo","Photo test")
+    glass(photoButton,"Photo","Photo test")
     logout.onclick = () => this.logout()
     el("nav").append(logout)
     const signIn = document.createElement("button")
@@ -408,6 +410,8 @@ Module.register("MirrorLab", {
     el("nav").insertBefore(gear,logout)
     this.disposeStudio?.()
     const studio=window.mirrorStudio(root,settings,()=>this.active,glass)
+    glass(profileButton,"Profile",this.active+" · Welcome")
+    const toolbar=setupMirrorToolbar(el("nav"),()=>this.active)
     this.refreshHeadline=()=>setTimeout(()=>studio.tick(),400)
     const tabs=document.createElement("div")
     tabs.className="pageTabs"
@@ -576,6 +580,7 @@ Module.register("MirrorLab", {
       more.setAttribute("aria-pressed",String(i>=4))
       document.querySelectorAll(".MMM-VideoPlayer video").forEach(v=>{if(i!==10)v.pause()})
       if(i!==11&&this.lastPage===11)this.sendNotification("MMM_REMOTEYOUTUBE_PAUSE")
+      toolbar.cancel()
       const previous=this.lastPage
       this.lastPage=i
       manageList.hidden=i!==9
@@ -676,7 +681,7 @@ Module.register("MirrorLab", {
     pageWatch.observe(cover,{attributes:true,attributeFilter:["hidden"]})
     resetPage()
     this.disposeStudio=()=>{
-      clearInterval(remoteTimer);notes.dispose();pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
+      toolbar.dispose();clearInterval(remoteTimer);notes.dispose();pageWatch.disconnect();studio.dispose();clearTimeout(noticeTimer)
       document.removeEventListener("touchstart",begin);document.removeEventListener("touchend",finish)
       if(voiceActive)voice("stop")
     }
@@ -689,7 +694,8 @@ Module.register("MirrorLab", {
       el(".name").style.color=prefs.accent
       el(".cover svg").style.stroke=prefs.accent
       el(".cover .enter").style.background=prefs.accent===defaults.accent?"#b9ebde":prefs.accent
-      el("nav button:nth-child(2)").hidden=!prefs.photo
+      photoButton.hidden=!prefs.photo
+      toolbar.restore()
       root.classList.toggle("noPreview",!prefs.preview)
       document.body.classList.toggle("hideInk",!prefs.preview)
       document.body.classList.toggle("hideSeasonalBorders",!prefs.borders)
@@ -946,8 +952,8 @@ Module.register("MirrorLab", {
       finally { if (token === generation) busy = false }
     }
     el(".enter").onclick = () => { this.present = true; cover.hidden = true }
-    el("nav button").onclick = () => { notes.close(); lab.hidden = true; cover.hidden = false; render() }
-    el("nav button:nth-child(2)").onclick = () => { lab.hidden = !lab.hidden }
+    profileButton.onclick = () => { notes.close(); lab.hidden = true; cover.hidden = false; render() }
+    photoButton.onclick = () => { lab.hidden = !lab.hidden }
     this.cleanupCamera?.()
     const leave = () => { if (document.hidden) { pauseChecks(); this.resetCamera() } }
     document.addEventListener("visibilitychange",leave)
@@ -1008,6 +1014,110 @@ Module.register("MirrorLab", {
 
 
 
+function setupMirrorToolbar(nav,profile){
+  const buttons=[...nav.children]
+  const key=name=>"MirrorLab.toolbar.v1."+name
+  const hint=document.createElement("div")
+  hint.className="toolbarHint"
+  hint.setAttribute("role","status")
+  hint.hidden=true
+  nav.before(hint)
+  let drag=null,blockClick=false,hideTimer
+  function show(text){
+    clearTimeout(hideTimer)
+    hint.hidden=false
+    hint.textContent=text
+  }
+  function layout(order){
+    order.forEach((button,i)=>button.style.order=String(i))
+  }
+  function restore(){
+    finish(false)
+    let saved
+    try{saved=JSON.parse(localStorage.getItem(key(profile())))}catch{}
+    const order=new Set()
+    if(Array.isArray(saved))for(const id of saved){
+      const button=buttons.find(b=>b.dataset.icon===id)
+      if(button)order.add(button)
+    }
+    buttons.forEach(b=>order.add(b))
+    layout([...order])
+  }
+  function finish(commit){
+    const d=drag
+    if(!d)return
+    drag=null
+    clearTimeout(d.timer)
+    if(!d.active)return
+    nav.classList.remove("movingIcons")
+    d.button.classList.remove("heldIcon")
+    d.button.style.removeProperty("transform")
+    hint.hidden=true
+    if(!commit||profile()!==d.name){layout(d.initial);return}
+    try{
+      localStorage.setItem(key(d.name),JSON.stringify(d.order.map(b=>b.dataset.icon)))
+    }catch{
+      layout(d.initial)
+      show("Could not save icon positions. Storage is full.")
+      hideTimer=setTimeout(()=>hint.hidden=true,3000)
+    }
+  }
+  nav.addEventListener("contextmenu",e=>e.preventDefault())
+  nav.addEventListener("click",e=>{
+    if(blockClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}
+  },true)
+  nav.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.button!==0||drag)return
+    blockClick=false
+    const button=e.target.closest("button")
+    if(!button||!buttons.includes(button))return
+    const d=drag={button,id:e.pointerId,x:e.clientX,y:e.clientY,name:profile()}
+    button.setPointerCapture(e.pointerId)
+    d.timer=setTimeout(()=>{
+      if(d!==drag||profile()!==d.name||!button.getClientRects().length)return finish(false)
+      d.initial=buttons.slice().sort((a,b)=>Number(a.style.order)-Number(b.style.order))
+      d.order=d.initial.slice()
+      d.slots=d.initial.flatMap((b,i)=>{
+        const rect=b.getBoundingClientRect()
+        return rect.width?[{i,center:rect.left+rect.width/2}]:[]
+      })
+      d.start=d.slots.find(slot=>d.initial[slot.i]===button).center
+      d.active=blockClick=true
+      nav.classList.add("movingIcons")
+      button.classList.add("heldIcon")
+      show(button.title+" · Drag to move")
+    },450)
+  })
+  nav.addEventListener("pointermove",e=>{
+    const d=drag
+    if(!d||d.id!==e.pointerId)return
+    if(!d.active){
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10){blockClick=true;finish(false)}
+      return
+    }
+    const x=Math.max(d.slots[0].center,Math.min(d.slots.at(-1).center,d.start+e.clientX-d.x))
+    const target=d.slots.reduce((a,b)=>Math.abs(x-a.center)<=Math.abs(x-b.center)?a:b)
+    const visible=d.slots.map(slot=>d.order[slot.i])
+    const index=visible.indexOf(d.button),next=d.slots.indexOf(target)
+    if(index!==next){
+      visible.splice(index,1)
+      visible.splice(next,0,d.button)
+      d.slots.forEach((slot,i)=>d.order[slot.i]=visible[i])
+      layout(d.order)
+    }
+    d.button.style.transform="translate("+ (x-target.center) +"px,-6px) scale(1.08)"
+  })
+  nav.addEventListener("pointerup",e=>{if(drag?.id===e.pointerId)finish(true)})
+  for(const event of ["lostpointercapture","pointercancel"])nav.addEventListener(event,e=>{
+    if(drag?.id===e.pointerId)finish(false)
+  })
+  const cancel=()=>finish(false)
+  window.addEventListener("blur",cancel)
+  return {restore,cancel,remove:name=>localStorage.removeItem(key(name)),dispose(){
+    cancel();clearTimeout(hideTimer);window.removeEventListener("blur",cancel)
+  }}
+}
+
 function createMirrorNotes(root, current, members, glass) {
   const key = name => "MirrorLab.ink.v1." + name
   const read = name => {
@@ -1020,6 +1130,7 @@ function createMirrorNotes(root, current, members, glass) {
   }
   const launch = document.createElement("button")
   const nav = root.querySelector("nav")
+  glass(launch,"Notes","Notes")
   nav.insertBefore(launch,nav.lastChild)
   const phoneLaunch=document.createElement("button")
   glass(phoneLaunch,"Phone","Pair companion")
