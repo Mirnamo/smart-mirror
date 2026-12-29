@@ -1118,6 +1118,65 @@ function setupMirrorToolbar(nav,profile){
   }}
 }
 
+function dashboardNoteTimer(preview,current){
+  const limit=120000
+  const key=name=>"MirrorLab.notePreview.v1."+name
+  let state,started=null,checkpoint=0
+  function persist(){
+    if(!state)return
+    try{localStorage.setItem(key(state.name),JSON.stringify(state))}catch{}
+    checkpoint=state.elapsed
+  }
+  function hide(){
+    preview.hidden=true
+    preview.replaceChildren()
+    document.body.classList.remove("hasMirrorNote")
+  }
+  function pause(){
+    if(started===null)return
+    state.elapsed=Math.min(limit,state.elapsed+performance.now()-started)
+    started=null
+    persist()
+    if(state.elapsed>=limit)hide()
+  }
+  function tick(){
+    if(!state||preview.hidden)return
+    const box=preview.getBoundingClientRect()
+    const visible=!document.hidden&&current()===state.name&&document.body.dataset.mirrorPage==="0"&&
+      box.width>0&&preview.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))
+    if(!visible){pause();return}
+    const now=performance.now()
+    if(started===null)started=now
+    const elapsed=state.elapsed+now-started
+    if(elapsed>=limit){pause();return}
+    if(elapsed-checkpoint>=10000){state.elapsed=elapsed;started=now;persist()}
+  }
+  function show(name,note){
+    pause()
+    hide()
+    state=null
+    if(!note)return false
+    const id=note.id||String(note.time)
+    let saved
+    try{saved=JSON.parse(localStorage.getItem(key(name)))}catch{}
+    if(saved&&saved.time>note.time)return false
+    state=saved?.id===id?saved:{name,id,time:note.time,elapsed:0}
+    if(state.elapsed>=limit)return false
+    persist()
+    preview.hidden=false
+    document.body.classList.add("hasMirrorNote")
+    return true
+  }
+  const interval=setInterval(tick,500)
+  window.addEventListener("pagehide",pause)
+  document.addEventListener("visibilitychange",tick)
+  return {show,remove:name=>localStorage.removeItem(key(name)),dispose(){
+    pause();clearInterval(interval)
+    window.removeEventListener("pagehide",pause)
+    document.removeEventListener("visibilitychange",tick)
+  }}
+}
+
 function createMirrorNotes(root, current, members, glass) {
   const key = name => "MirrorLab.ink.v1." + name
   const read = name => {
@@ -1179,6 +1238,7 @@ function createMirrorNotes(root, current, members, glass) {
     </section></div>`
   const q = s => host.querySelector(s)
   const app=q(".inkApp"), preview=q(".inkNote"), canvas=q("canvas"), to=q("select")
+  const previewTimer=dashboardNoteTimer(preview,current)
   const ctx=canvas.getContext("2d"), status=q("[role=status]")
   const strokes=[]
   let color="#b9ebde", pointer=null, owner="", cleared=false
@@ -1242,10 +1302,7 @@ function createMirrorNotes(root, current, members, glass) {
     const unread=items.some(n=>!n.seen)
     launch.classList.toggle("unread",unread)
     glass(launch,"Notes",unread?"Notes · Unread messages":"Notes")
-    preview.replaceChildren()
-    preview.hidden=!items.length
-    document.body.classList.toggle("hasMirrorNote",!!items.length)
-    if(items.length)preview.append("From "+items[0].from,imageOf(items[0]))
+    if(previewTimer.show(name,items[0]))preview.append("From "+items[0].from,imageOf(items[0]))
     const inbox=q(".inbox")
     inbox.replaceChildren()
     if(!items.length)inbox.textContent="Notes left for you will appear here."
@@ -1376,6 +1433,6 @@ function createMirrorNotes(root, current, members, glass) {
     clear()
     status.textContent="Left on "+to.value+"’s dashboard."
   }
-  return {close,dispose(){clearInterval(syncTimer);hideCode()},removeInbox:name=>{try{noteAPI("revoke",{from:name,away:true}).catch(()=>{});localStorage.removeItem(key(name));return true}catch{return false}}}
+  return {close,dispose(){previewTimer.dispose();clearInterval(syncTimer);hideCode()},removeInbox:name=>{try{previewTimer.remove(name);noteAPI("revoke",{from:name,away:true}).catch(()=>{});localStorage.removeItem(key(name));return true}catch{return false}}}
 }
 

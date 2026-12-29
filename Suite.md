@@ -75,6 +75,10 @@ Optional screen sharing uses a picture-only receiver. Scan the code on the mirro
 
 ## Phone notes
 
+The latest note stays on the recipient's dashboard for two minutes of visible Home time. Changing pages, opening an overlay over the note or switching profiles pauses the preview. A new note gets a fresh two minutes. The preview disappears automatically, and the original stays in the Notes inbox until deleted. The mirror measures on-screen time and does not use a camera to track reading.
+
+Run `node NotePreview.test.cjs` with playwright-core and Chrome available to test timing with a simulated clock.
+
 Open the pencil button on the sender's profile. Select the recipient. Under Notes only, use Pair phone · Away with Tailscale connected on both devices, or Home Wi-Fi on a trusted local network. Scan within five minutes in regular Safari, then bookmark the page after the sender and recipient appear. The private link uses Tailscale Serve TCP 18770 to forward the Notes and companion service on laptop loopback. It does not use Funnel or public port forwarding. Keep the host awake with the phone service running. The dashboard checks for queued notes every five seconds when visible.
 
 Each invitation can be claimed once. A paired browser can send drawings and text to the selected recipient for 90 days. A new pairing replaces the previous one for that sender, recipient and connection type. Pair the opposite direction separately. Unpair phones revokes all send access for the current sender. Pairing does not give the phone access to inbox history. Treat access to the physical mirror as trusted because profiles can be selected manually. Pending notes and hashed device tokens stay in the laptop's local SmartMirror data folder. Do not publish phone-notes.json or QR screenshots.
